@@ -26,33 +26,39 @@
             min-height: 100vh;
             display: flex;
             flex-direction: column;
+            overflow: auto; /* السماح بتمرير الصفحة */
         }
 
         header {
             background-color: var(--primary);
             color: white;
-            padding: 1rem 1.5rem;
+            padding: 0.75rem 1.5rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            z-index: 10;
         }
 
-        header h1 { font-size: 1.8rem; font-weight: 700; }
-        header small { opacity: 0.9; font-size: 0.9rem; }
+        header h1 { font-size: 1.5rem; font-weight: 700; }
+        header small { opacity: 0.9; font-size: 0.85rem; }
 
         .container {
-            flex: 1;
+            flex: 1 1 auto;
             display: flex;
-            gap: 1rem;
-            padding: 1.5rem;
-            max-width: 1400px;
-            margin: 0 auto;
+            gap: 0;
+            padding: 0.75rem;
             width: 100%;
+            overflow: visible;
         }
 
         .sidebar {
             width: 260px;
+            min-width: 150px;
+            max-width: 500px;
             background: var(--card);
             border-radius: 12px;
             padding: 1rem;
@@ -60,37 +66,51 @@
             display: flex;
             flex-direction: column;
             gap: 0.5rem;
+            flex-shrink: 0;
+            height: fit-content;
         }
 
-        .sidebar h2 { font-size: 1.2rem; margin-bottom: 0.5rem; color: var(--primary); }
+        .sidebar h2 { font-size: 1rem; margin-bottom: 0.5rem; color: var(--primary); }
         .file-list { list-style: none; flex: 1; overflow-y: auto; }
 
         .file-item {
-            padding: 0.5rem 0.8rem;
+            padding: 0.4rem 0.6rem;
             border-radius: 6px;
             cursor: pointer;
             display: flex;
             justify-content: space-between;
             align-items: center;
             transition: background 0.2s;
-            margin-bottom: 0.3rem;
+            margin-bottom: 0.2rem;
+            font-size: 0.9rem;
         }
         .file-item:hover { background-color: #eef2f6; }
         .file-item.active { background-color: #d9e9f7; font-weight: bold; }
-        .file-item .delete-btn { background: none; border: none; color: #999; cursor: pointer; font-size: 1rem; }
+        .file-item .delete-btn { background: none; border: none; color: #999; cursor: pointer; font-size: 0.9rem; }
         .file-item .delete-btn:hover { color: var(--error); }
 
         .add-file-btn {
             background-color: var(--primary);
             color: white;
             border: none;
-            padding: 0.6rem 1rem;
+            padding: 0.5rem 0.8rem;
             border-radius: 6px;
-            font-size: 0.9rem;
+            font-size: 0.8rem;
             cursor: pointer;
             margin-top: auto;
         }
         .add-file-btn:hover { background-color: var(--primary-dark); }
+
+        .splitter-vertical {
+            width: 6px;
+            background: #ccc;
+            cursor: ew-resize;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+        .splitter-vertical:hover, .splitter-vertical.active {
+            background: var(--primary);
+        }
 
         .editor-pane {
             flex: 1;
@@ -99,7 +119,8 @@
             background: var(--card);
             border-radius: 12px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-            overflow: hidden;
+            overflow: visible;
+            min-width: 0;
         }
 
         .editor-tabs {
@@ -107,20 +128,26 @@
             background: #f1f5f9;
             border-bottom: 1px solid var(--border);
             padding: 0.5rem 0.5rem 0 0.5rem;
+            flex-shrink: 0;
         }
         .tab {
-            padding: 0.5rem 1rem;
+            padding: 0.4rem 1rem;
             border-radius: 6px 6px 0 0;
             cursor: pointer;
             background: transparent;
             border: 1px solid transparent;
             border-bottom: none;
             margin-inline-end: 0.3rem;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
         }
         .tab.active { background: white; border-color: var(--border); }
 
-        .editor-area { flex: 1; display: flex; flex-direction: column; }
+        .editor-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
         .editor-area textarea {
             flex: 1;
             width: 100%;
@@ -133,23 +160,46 @@
             text-align: left;
             resize: none;
             background: #fafbfc;
+            min-height: 200px;
+        }
+
+        .splitter-horizontal {
+            height: 6px;
+            background: #ccc;
+            cursor: ns-resize;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+        .splitter-horizontal:hover, .splitter-horizontal.active {
+            background: var(--primary);
+        }
+
+        .bottom-panel {
+            height: 300px;
+            min-height: 100px;
+            max-height: none;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
         }
 
         .run-bar {
             display: flex;
             gap: 1rem;
             align-items: center;
-            padding: 0.8rem 1rem;
+            padding: 0.6rem 1rem;
             background: #f8fafc;
             border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
         }
         .run-btn {
             background-color: var(--success);
             color: white;
             border: none;
-            padding: 0.6rem 1.5rem;
+            padding: 0.5rem 1.2rem;
             border-radius: 6px;
-            font-size: 1rem;
+            font-size: 0.9rem;
             cursor: pointer;
             font-weight: bold;
         }
@@ -158,24 +208,37 @@
         .results {
             background: #1e1e2e;
             color: #e0e0e0;
-            padding: 1rem;
-            height: 200px;
+            padding: 0.8rem;
+            flex: 0 0 auto;
+            height: 120px;
             overflow-y: auto;
             font-family: "Consolas", "Courier New", monospace;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             direction: ltr;
             text-align: left;
             white-space: pre-wrap;
+            min-height: 0;
         }
         .results.error { color: #ff6b6b; }
 
+        .splitter-horizontal#resultsWaveSplitter {
+            height: 6px;
+            background: #ccc;
+            cursor: ns-resize;
+            flex-shrink: 0;
+        }
+
         .waveform-container {
             background: var(--card);
-            padding: 1rem;
+            padding: 0.5rem;
             border-top: 1px solid var(--border);
             overflow-x: auto;
+            overflow-y: auto;
+            flex: 1 1 auto;
+            min-height: 0;
+            direction: ltr; /* يجعل شريط التمرير العمودي يظهر على اليمين */
         }
-        .waveform-container h3 { color: var(--primary); margin-bottom: 0.5rem; }
+        .waveform-container h3 { color: var(--primary); margin-bottom: 0.5rem; font-size: 0.9rem; }
 
         .waveform-row {
             display: flex;
@@ -187,7 +250,7 @@
             width: 100px;
             text-align: left;
             font-weight: bold;
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             color: #333;
             padding-right: 10px;
             flex-shrink: 0;
@@ -196,7 +259,7 @@
             flex: 1;
             background: #f5f5f5;
             border: 1px solid #ccc;
-            height: 36px;
+            height: 30px;
             position: relative;
             border-radius: 4px;
             overflow: hidden;
@@ -208,7 +271,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.75rem;
+            font-size: 0.7rem;
             font-weight: bold;
             color: #000;
             white-space: nowrap;
@@ -228,6 +291,12 @@
             margin-top: 4px;
             min-width: 600px;
         }
+
+        @media (max-width: 768px) {
+            .container { flex-direction: column; }
+            .sidebar { width: 100%; flex-direction: row; align-items: center; flex-wrap: wrap; }
+            .splitter-vertical { display: none; }
+        }
     </style>
 </head>
 <body>
@@ -237,25 +306,33 @@
     </header>
 
     <div class="container">
-        <aside class="sidebar">
+        <aside class="sidebar" id="sidebar">
             <h2>ملفات المشروع</h2>
             <ul class="file-list" id="fileList"></ul>
             <button class="add-file-btn" id="addFileBtn">+ إضافة ملف</button>
         </aside>
+
+        <div class="splitter-vertical" id="sidebarSplitter"></div>
 
         <main class="editor-pane">
             <div class="editor-tabs" id="editorTabs"></div>
             <div class="editor-area">
                 <textarea id="codeEditor" placeholder="اكتب كود Verilog هنا..." spellcheck="false"></textarea>
             </div>
-            <div class="run-bar">
-                <button class="run-btn" id="runBtn">تشغيل المحاكاة</button>
-                <span id="statusMessage" style="color: var(--primary);"></span>
-            </div>
-            <div class="results" id="results">لم تبدأ المحاكاة بعد.</div>
-            <div class="waveform-container" id="waveformContainer" style="display:none;">
-                <h3>شكل الموجات</h3>
-                <div id="waveform"></div>
+
+            <div class="splitter-horizontal" id="bottomSplitter"></div>
+
+            <div class="bottom-panel" id="bottomPanel">
+                <div class="run-bar">
+                    <button class="run-btn" id="runBtn">تشغيل المحاكاة</button>
+                    <span id="statusMessage" style="color: var(--primary);"></span>
+                </div>
+                <div class="results" id="results">لم تبدأ المحاكاة بعد.</div>
+                <div class="splitter-horizontal" id="resultsWaveSplitter"></div>
+                <div class="waveform-container" id="waveformContainer" style="display:none;">
+                    <h3>شكل الموجات</h3>
+                    <div id="waveform"></div>
+                </div>
             </div>
         </main>
     </div>
@@ -286,6 +363,8 @@
         const runBtn = document.getElementById('runBtn');
         const waveformContainer = document.getElementById('waveformContainer');
         const waveformDiv = document.getElementById('waveform');
+        const sidebar = document.getElementById('sidebar');
+        const bottomPanel = document.getElementById('bottomPanel');
 
         function renderFileList() {
             fileListEl.innerHTML = '';
@@ -374,9 +453,8 @@
             return 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
         }
 
-        // ===== دالة رسم الموجات (محسّنة مع دمج التكرارات) =====
+        // ===== رسم الموجات =====
         function drawWaveforms(vcdData) {
-            console.log('[DEBUG] drawWaveforms: استقبال vcdData:', vcdData);
             if (!vcdData || !vcdData.signals || vcdData.signals.length === 0) {
                 waveformContainer.style.display = 'none';
                 waveformDiv.innerHTML = '';
@@ -386,13 +464,11 @@
             waveformDiv.innerHTML = '';
 
             const maxTime = vcdData.max_time || 1;
-            console.log(`[DEBUG] drawWaveforms: maxTime = ${maxTime}, عدد الإشارات = ${vcdData.signals.length}`);
             const signals = vcdData.signals;
 
             const binarySignals = signals.filter(s => s.width === 1);
             const multiSignals = signals.filter(s => s.width > 1);
             const orderedSignals = [...binarySignals, ...multiSignals];
-            console.log(`[DEBUG] drawWaveforms: إشارات 1-bit = ${binarySignals.length}, إشارات متعددة = ${multiSignals.length}`);
 
             orderedSignals.forEach(sig => {
                 const row = document.createElement('div');
@@ -414,27 +490,20 @@
                 }
 
                 const isBinary = (sig.width === 1);
-                console.log(`[DEBUG] drawWaveforms: معالجة إشارة '${sig.name}' width=${sig.width} عدد القيم=${values.length}`);
-                if (values.length > 0) {
-                    console.log(`    أول 5 قيم: ${JSON.stringify(values.slice(0, 5))}`);
-                }
 
-                // دمج النقاط المكررة بنفس الزمن: نأخذ آخر قيمة لكل زمن
                 const mergedValues = [];
                 for (const [t, v] of values) {
                     if (mergedValues.length > 0 && mergedValues[mergedValues.length - 1][0] === t) {
-                        mergedValues[mergedValues.length - 1] = [t, v]; // استبدال القيمة لنفس الزمن
+                        mergedValues[mergedValues.length - 1] = [t, v];
                     } else {
                         mergedValues.push([t, v]);
                     }
                 }
-                console.log(`    بعد الدمج: ${JSON.stringify(mergedValues.slice(0, 5))}`);
 
-                // بناء المقاطع الزمنية
                 for (let i = 0; i < mergedValues.length; i++) {
                     const [startTime, startValue] = mergedValues[i];
                     const endTime = (i + 1 < mergedValues.length) ? mergedValues[i + 1][0] : maxTime;
-                    if (endTime <= startTime) continue; // تجاهل المقاطع الصفرية
+                    if (endTime <= startTime) continue;
 
                     const leftPercent = (startTime / maxTime) * 100;
                     const widthPercent = ((endTime - startTime) / maxTime) * 100;
@@ -456,13 +525,11 @@
                     segment.style.width = widthPercent + '%';
                     segment.title = `${sig.name} = ${startValue} (${startTime} - ${endTime})`;
                     trackDiv.appendChild(segment);
-                    console.log(`    مقطع: value=${startValue}, class=${segment.className}, left=${leftPercent}%, width=${widthPercent}%`);
                 }
 
                 waveformDiv.appendChild(row);
             });
 
-            // محور الزمن
             const axisDiv = document.createElement('div');
             axisDiv.className = 'waveform-time-axis';
             const ticks = 10;
@@ -473,12 +540,10 @@
                 axisDiv.appendChild(tick);
             }
             waveformDiv.appendChild(axisDiv);
-            console.log('[DEBUG] drawWaveforms: تم إنشاء العارض');
         }
 
         // ===== تشغيل المحاكاة =====
         async function runSimulation() {
-            console.log('[DEBUG] runSimulation: بدأت');
             saveCurrentFile();
             resultsEl.textContent = 'جارٍ التشغيل...';
             resultsEl.classList.remove('error');
@@ -489,7 +554,6 @@
             const requestData = {
                 files: files.map(f => ({ name: f.name, content: f.content }))
             };
-            console.log('[DEBUG] runSimulation: إرسال طلب بـ ' + requestData.files.length + ' ملف');
 
             try {
                 const response = await fetch('/api/simulate', {
@@ -497,9 +561,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(requestData)
                 });
-                console.log('[DEBUG] runSimulation: تم استقبال الاستجابة، status=' + response.status);
                 const data = await response.json();
-                console.log('[DEBUG] runSimulation: البيانات المستلمة:', data);
                 if (!response.ok) throw new Error(data.detail || 'خطأ في الطلب');
 
                 let output = '';
@@ -511,16 +573,99 @@
                 if (!data.success) resultsEl.classList.add('error');
 
                 if (data.vcd_data) {
-                    console.log('[DEBUG] runSimulation: توجد بيانات موجات، استدعاء drawWaveforms');
                     drawWaveforms(data.vcd_data);
-                } else {
-                    console.log('[DEBUG] runSimulation: لا توجد بيانات موجات');
                 }
             } catch (err) {
-                console.error('[DEBUG] runSimulation: خطأ:', err);
                 resultsEl.textContent = 'فشلت المحاكاة: ' + err.message;
                 resultsEl.classList.add('error');
             }
+        }
+
+        // ===== وظائف السحب =====
+        function initVerticalSplitter() {
+            const splitter = document.getElementById('sidebarSplitter');
+            let isDragging = false;
+
+            splitter.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                isDragging = true;
+                splitter.classList.add('active');
+                document.body.style.userSelect = 'none';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const containerRect = document.querySelector('.container').getBoundingClientRect();
+                let newWidth = e.clientX - containerRect.left;
+                newWidth = Math.min(500, Math.max(150, newWidth));
+                sidebar.style.width = newWidth + 'px';
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+                splitter.classList.remove('active');
+                document.body.style.userSelect = '';
+            });
+        }
+
+        function initBottomSplitter() {
+            const splitter = document.getElementById('bottomSplitter');
+            let isDragging = false;
+
+            splitter.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                isDragging = true;
+                splitter.classList.add('active');
+                document.body.style.userSelect = 'none';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const editorRect = document.querySelector('.editor-pane').getBoundingClientRect();
+                let newHeight = editorRect.bottom - e.clientY - splitter.offsetHeight;
+                newHeight = Math.max(100, newHeight);
+                bottomPanel.style.height = newHeight + 'px';
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+                splitter.classList.remove('active');
+                document.body.style.userSelect = '';
+            });
+        }
+
+        function initResultsWaveSplitter() {
+            const splitter = document.getElementById('resultsWaveSplitter');
+            const resultsDiv = document.getElementById('results');
+            let isDragging = false;
+            let startY, startHeight;
+
+            splitter.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                isDragging = true;
+                splitter.classList.add('active');
+                startY = e.clientY;
+                startHeight = resultsDiv.offsetHeight;
+                document.body.style.userSelect = 'none';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const deltaY = e.clientY - startY;
+                let newHeight = startHeight + deltaY;
+                const panelRect = bottomPanel.getBoundingClientRect();
+                const runBarHeight = document.querySelector('.run-bar').offsetHeight;
+                const minWaveformHeight = 100;
+                const maxResultsHeight = panelRect.height - runBarHeight - minWaveformHeight - splitter.offsetHeight;
+                newHeight = Math.min(maxResultsHeight, Math.max(50, newHeight));
+                resultsDiv.style.height = newHeight + 'px';
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+                splitter.classList.remove('active');
+                document.body.style.userSelect = '';
+            });
         }
 
         // التهيئة
@@ -538,6 +683,10 @@
             saveTimer = setTimeout(saveCurrentFile, 300);
         });
         window.addEventListener('beforeunload', saveCurrentFile);
+
+        initVerticalSplitter();
+        initBottomSplitter();
+        initResultsWaveSplitter();
     </script>
 </body>
 </html>
