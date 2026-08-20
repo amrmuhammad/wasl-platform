@@ -261,20 +261,17 @@
     </div>
 
     <script>
-        // ===== إدارة الملفات (مع بعض سجلات) =====
+        // ===== إدارة الملفات =====
         let files = JSON.parse(localStorage.getItem('wasl_files')) || [];
         let activeFileId = null;
         let currentFileId = null;
 
         if (files.length === 0) {
-            console.log('[DEBUG] لا توجد ملفات محفوظة، إنشاء ملفات افتراضية');
             files = [
                 { id: generateId(), name: 'alu.v', content: 'module alu(\n    input [3:0] a,\n    input [3:0] b,\n    input [1:0] op,\n    output reg [3:0] result\n);\nalways @(*) begin\n    case(op)\n        2\'b00: result = a + b;\n        2\'b01: result = a - b;\n        2\'b10: result = a & b;\n        2\'b11: result = a | b;\n        default: result = 4\'b0;\n    endcase\nend\nendmodule' },
                 { id: generateId(), name: 'alu_tb.v', content: '`timescale 1ns/1ps\nmodule alu_tb;\nreg [3:0] a, b;\nreg [1:0] op;\nwire [3:0] result;\nalu uut(.a(a), .b(b), .op(op), .result(result));\ninitial begin\n    $dumpfile("alu_tb.vcd");\n    $dumpvars(0, alu_tb);\n    a=4\'b0011; b=4\'b0001; op=2\'b00; #10;\n    a=4\'b0110; b=4\'b0010; op=2\'b01; #10;\n    a=4\'b1100; b=4\'b1010; op=2\'b10; #10;\n    a=4\'b0101; b=4\'b0011; op=2\'b11; #10;\n    $finish;\nend\nendmodule' }
             ];
             saveFiles();
-        } else {
-            console.log(`[DEBUG] تم تحميل ${files.length} ملف من localStorage`);
         }
 
         activeFileId = files[0].id;
@@ -290,20 +287,97 @@
         const waveformContainer = document.getElementById('waveformContainer');
         const waveformDiv = document.getElementById('waveform');
 
-        function renderFileList() { /* ... */ }
-        function renderTabs() { /* ... */ }
-        function setCurrentFile(id) { /* ... */ }
-        function saveCurrentFile() { /* ... */ }
-        function saveFiles() { /* ... */ }
-        function deleteFile(id) { /* ... */ }
-        function addFile() { /* ... */ }
-        function generateId() { /* ... */ }
+        function renderFileList() {
+            fileListEl.innerHTML = '';
+            files.forEach(file => {
+                const li = document.createElement('li');
+                li.className = 'file-item' + (file.id === currentFileId ? ' active' : '');
+                li.innerHTML = `<span>${file.name}</span><button class="delete-btn" data-id="${file.id}" title="حذف">×</button>`;
+                li.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('delete-btn')) return;
+                    setCurrentFile(file.id);
+                });
+                li.querySelector('.delete-btn').addEventListener('click', () => deleteFile(file.id));
+                fileListEl.appendChild(li);
+            });
+        }
 
-        // ===== دالة رسم الموجات مع سجلات =====
+        function renderTabs() {
+            editorTabsEl.innerHTML = '';
+            files.forEach(file => {
+                const tab = document.createElement('div');
+                tab.className = 'tab' + (file.id === currentFileId ? ' active' : '');
+                tab.textContent = file.name;
+                tab.addEventListener('click', () => setCurrentFile(file.id));
+                editorTabsEl.appendChild(tab);
+            });
+        }
+
+        function setCurrentFile(id) {
+            saveCurrentFile();
+            currentFileId = id;
+            activeFileId = id;
+            const file = files.find(f => f.id === id);
+            if (file) {
+                codeEditorEl.value = file.content;
+                renderFileList();
+                renderTabs();
+            }
+        }
+
+        function saveCurrentFile() {
+            const file = files.find(f => f.id === currentFileId);
+            if (file) {
+                file.content = codeEditorEl.value;
+                saveFiles();
+            }
+        }
+
+        function saveFiles() {
+            localStorage.setItem('wasl_files', JSON.stringify(files));
+        }
+
+        function deleteFile(id) {
+            if (files.length <= 1) {
+                alert('لا يمكن حذف جميع الملفات');
+                return;
+            }
+            if (id === currentFileId) {
+                files = files.filter(f => f.id !== id);
+                currentFileId = files[0].id;
+                activeFileId = currentFileId;
+                codeEditorEl.value = files[0].content;
+            } else {
+                files = files.filter(f => f.id !== id);
+            }
+            saveFiles();
+            renderFileList();
+            renderTabs();
+        }
+
+        function addFile() {
+            const name = prompt('اسم الملف (مثال: module.v):');
+            if (!name) return;
+            if (!name.endsWith('.v') && !name.endsWith('.sv') && !name.endsWith('.vh')) {
+                alert('يجب أن يكون الامتداد .v أو .sv أو .vh');
+                return;
+            }
+            const newFile = { id: generateId(), name, content: '' };
+            files.push(newFile);
+            saveFiles();
+            renderFileList();
+            renderTabs();
+            setCurrentFile(newFile.id);
+        }
+
+        function generateId() {
+            return 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // ===== دالة رسم الموجات (محسّنة مع دمج التكرارات) =====
         function drawWaveforms(vcdData) {
             console.log('[DEBUG] drawWaveforms: استقبال vcdData:', vcdData);
             if (!vcdData || !vcdData.signals || vcdData.signals.length === 0) {
-                console.log('[DEBUG] drawWaveforms: لا توجد إشارات، إخفاء');
                 waveformContainer.style.display = 'none';
                 waveformDiv.innerHTML = '';
                 return;
@@ -321,10 +395,6 @@
             console.log(`[DEBUG] drawWaveforms: إشارات 1-bit = ${binarySignals.length}, إشارات متعددة = ${multiSignals.length}`);
 
             orderedSignals.forEach(sig => {
-                console.log(`[DEBUG] drawWaveforms: معالجة إشارة '${sig.name}' width=${sig.width} عدد القيم=${sig.values.length}`);
-                if (sig.values.length > 0) {
-                    console.log(`    أول 3 قيم: ${JSON.stringify(sig.values.slice(0, 3))}`);
-                }
                 const row = document.createElement('div');
                 row.className = 'waveform-row';
 
@@ -344,11 +414,28 @@
                 }
 
                 const isBinary = (sig.width === 1);
-                console.log(`    isBinary = ${isBinary}`);
+                console.log(`[DEBUG] drawWaveforms: معالجة إشارة '${sig.name}' width=${sig.width} عدد القيم=${values.length}`);
+                if (values.length > 0) {
+                    console.log(`    أول 5 قيم: ${JSON.stringify(values.slice(0, 5))}`);
+                }
 
-                for (let i = 0; i < values.length; i++) {
-                    const [startTime, startValue] = values[i];
-                    const endTime = (i + 1 < values.length) ? values[i + 1][0] : maxTime;
+                // دمج النقاط المكررة بنفس الزمن: نأخذ آخر قيمة لكل زمن
+                const mergedValues = [];
+                for (const [t, v] of values) {
+                    if (mergedValues.length > 0 && mergedValues[mergedValues.length - 1][0] === t) {
+                        mergedValues[mergedValues.length - 1] = [t, v]; // استبدال القيمة لنفس الزمن
+                    } else {
+                        mergedValues.push([t, v]);
+                    }
+                }
+                console.log(`    بعد الدمج: ${JSON.stringify(mergedValues.slice(0, 5))}`);
+
+                // بناء المقاطع الزمنية
+                for (let i = 0; i < mergedValues.length; i++) {
+                    const [startTime, startValue] = mergedValues[i];
+                    const endTime = (i + 1 < mergedValues.length) ? mergedValues[i + 1][0] : maxTime;
+                    if (endTime <= startTime) continue; // تجاهل المقاطع الصفرية
+
                     const leftPercent = (startTime / maxTime) * 100;
                     const widthPercent = ((endTime - startTime) / maxTime) * 100;
 
@@ -369,13 +456,13 @@
                     segment.style.width = widthPercent + '%';
                     segment.title = `${sig.name} = ${startValue} (${startTime} - ${endTime})`;
                     trackDiv.appendChild(segment);
-
                     console.log(`    مقطع: value=${startValue}, class=${segment.className}, left=${leftPercent}%, width=${widthPercent}%`);
                 }
 
                 waveformDiv.appendChild(row);
             });
 
+            // محور الزمن
             const axisDiv = document.createElement('div');
             axisDiv.className = 'waveform-time-axis';
             const ticks = 10;
@@ -389,7 +476,7 @@
             console.log('[DEBUG] drawWaveforms: تم إنشاء العارض');
         }
 
-        // ===== تشغيل المحاكاة مع سجلات =====
+        // ===== تشغيل المحاكاة =====
         async function runSimulation() {
             console.log('[DEBUG] runSimulation: بدأت');
             saveCurrentFile();
