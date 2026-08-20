@@ -26,7 +26,7 @@
             min-height: 100vh;
             display: flex;
             flex-direction: column;
-            overflow: auto; /* السماح بتمرير الصفحة */
+            overflow: auto;
         }
 
         header {
@@ -40,11 +40,22 @@
             flex-shrink: 0;
             position: sticky;
             top: 0;
-            z-index: 10;
+            z-index: 100;
         }
 
         header h1 { font-size: 1.5rem; font-weight: 700; }
         header small { opacity: 0.9; font-size: 0.85rem; }
+        #authButtons { display: flex; gap: 0.5rem; }
+        #authButtons button {
+            background-color: white;
+            color: var(--primary);
+            border: none;
+            padding: 0.4rem 0.8rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        #authButtons button:hover { background-color: #e0e0e0; }
 
         .container {
             flex: 1 1 auto;
@@ -71,6 +82,18 @@
         }
 
         .sidebar h2 { font-size: 1rem; margin-bottom: 0.5rem; color: var(--primary); }
+
+        #projectSection, #fileSection { display: flex; flex-direction: column; gap: 0.5rem; }
+
+        #projectList { list-style: none; flex: 1; overflow-y: auto; }
+        #projectList li {
+            padding: 0.4rem 0.6rem;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 0.2rem;
+        }
+        #projectList li:hover { background-color: #eef2f6; }
+
         .file-list { list-style: none; flex: 1; overflow-y: auto; }
 
         .file-item {
@@ -89,7 +112,7 @@
         .file-item .delete-btn { background: none; border: none; color: #999; cursor: pointer; font-size: 0.9rem; }
         .file-item .delete-btn:hover { color: var(--error); }
 
-        .add-file-btn {
+        .add-file-btn, #saveProjectBtn, #newProjectBtn {
             background-color: var(--primary);
             color: white;
             border: none;
@@ -97,9 +120,8 @@
             border-radius: 6px;
             font-size: 0.8rem;
             cursor: pointer;
-            margin-top: auto;
         }
-        .add-file-btn:hover { background-color: var(--primary-dark); }
+        .add-file-btn:hover, #saveProjectBtn:hover, #newProjectBtn:hover { background-color: var(--primary-dark); }
 
         .splitter-vertical {
             width: 6px;
@@ -108,9 +130,7 @@
             flex-shrink: 0;
             transition: background 0.2s;
         }
-        .splitter-vertical:hover, .splitter-vertical.active {
-            background: var(--primary);
-        }
+        .splitter-vertical:hover, .splitter-vertical.active { background: var(--primary); }
 
         .editor-pane {
             flex: 1;
@@ -142,12 +162,7 @@
         }
         .tab.active { background: white; border-color: var(--border); }
 
-        .editor-area {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-        }
+        .editor-area { flex: 1; display: flex; flex-direction: column; min-height: 0; }
         .editor-area textarea {
             flex: 1;
             width: 100%;
@@ -170,9 +185,7 @@
             flex-shrink: 0;
             transition: background 0.2s;
         }
-        .splitter-horizontal:hover, .splitter-horizontal.active {
-            background: var(--primary);
-        }
+        .splitter-horizontal:hover, .splitter-horizontal.active { background: var(--primary); }
 
         .bottom-panel {
             height: 300px;
@@ -236,7 +249,7 @@
             overflow-y: auto;
             flex: 1 1 auto;
             min-height: 0;
-            direction: ltr; /* يجعل شريط التمرير العمودي يظهر على اليمين */
+            direction: ltr;
         }
         .waveform-container h3 { color: var(--primary); margin-bottom: 0.5rem; font-size: 0.9rem; }
 
@@ -292,6 +305,49 @@
             min-width: 600px;
         }
 
+        /* Modal للمصادقة */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            width: 350px;
+            max-width: 90%;
+            direction: rtl;
+        }
+        .modal-content h2 { margin-bottom: 1rem; color: var(--primary); }
+        .modal-content input {
+            width: 100%;
+            padding: 0.5rem;
+            margin-bottom: 0.8rem;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+        .modal-content button {
+            width: 100%;
+            padding: 0.5rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .modal-content button:hover { background-color: var(--primary-dark); }
+        .modal-close {
+            float: left;
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: #999;
+        }
+
         @media (max-width: 768px) {
             .container { flex-direction: column; }
             .sidebar { width: 100%; flex-direction: row; align-items: center; flex-wrap: wrap; }
@@ -303,13 +359,39 @@
     <header>
         <h1>وَصْل</h1>
         <small>منصة المحاكاة عن بُعد لتصميم المعالجات</small>
+        <div id="authButtons"></div>
     </header>
+
+    <!-- نافذة المصادقة -->
+    <div id="authModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <span class="modal-close" onclick="hideAuthModal()">&times;</span>
+            <h2 id="authModalTitle">تسجيل الدخول</h2>
+            <div id="signupFields" style="display:none;">
+                <input type="text" id="signupName" placeholder="الاسم الكامل">
+            </div>
+            <input type="email" id="authEmail" placeholder="البريد الإلكتروني">
+            <input type="password" id="authPassword" placeholder="كلمة المرور">
+            <button onclick="submitAuth()">دخول</button>
+            <p style="margin-top:0.5rem;text-align:center;">
+                <a href="#" onclick="toggleAuthMode();return false;" id="toggleAuthLink">إنشاء حساب</a>
+            </p>
+        </div>
+    </div>
 
     <div class="container">
         <aside class="sidebar" id="sidebar">
-            <h2>ملفات المشروع</h2>
-            <ul class="file-list" id="fileList"></ul>
-            <button class="add-file-btn" id="addFileBtn">+ إضافة ملف</button>
+            <div id="projectSection">
+                <h2>مشاريعي</h2>
+                <ul id="projectList"></ul>
+                <button id="newProjectBtn">+ مشروع جديد</button>
+            </div>
+            <div id="fileSection" style="display:none;">
+                <h2 id="currentProjectName"></h2>
+                <ul class="file-list" id="fileList"></ul>
+                <button class="add-file-btn" id="addFileBtn">+ إضافة ملف</button>
+                <button id="saveProjectBtn">حفظ المشروع</button>
+            </div>
         </aside>
 
         <div class="splitter-vertical" id="sidebarSplitter"></div>
@@ -338,34 +420,206 @@
     </div>
 
     <script>
-        // ===== إدارة الملفات =====
-        let files = JSON.parse(localStorage.getItem('wasl_files')) || [];
+        // ===== متغيرات عامة =====
+        let authToken = localStorage.getItem('wasl_token') || null;
+        let currentUser = null;
+        let currentProjectId = null;
+        let projects = [];
+        let files = [];  // ملفات المشروع الحالي
         let activeFileId = null;
         let currentFileId = null;
+        let authMode = 'login'; // 'login' or 'signup'
 
-        if (files.length === 0) {
-            files = [
-                { id: generateId(), name: 'alu.v', content: 'module alu(\n    input [3:0] a,\n    input [3:0] b,\n    input [1:0] op,\n    output reg [3:0] result\n);\nalways @(*) begin\n    case(op)\n        2\'b00: result = a + b;\n        2\'b01: result = a - b;\n        2\'b10: result = a & b;\n        2\'b11: result = a | b;\n        default: result = 4\'b0;\n    endcase\nend\nendmodule' },
-                { id: generateId(), name: 'alu_tb.v', content: '`timescale 1ns/1ps\nmodule alu_tb;\nreg [3:0] a, b;\nreg [1:0] op;\nwire [3:0] result;\nalu uut(.a(a), .b(b), .op(op), .result(result));\ninitial begin\n    $dumpfile("alu_tb.vcd");\n    $dumpvars(0, alu_tb);\n    a=4\'b0011; b=4\'b0001; op=2\'b00; #10;\n    a=4\'b0110; b=4\'b0010; op=2\'b01; #10;\n    a=4\'b1100; b=4\'b1010; op=2\'b10; #10;\n    a=4\'b0101; b=4\'b0011; op=2\'b11; #10;\n    $finish;\nend\nendmodule' }
-            ];
-            saveFiles();
-        }
+        const API_BASE = '/api';
 
-        activeFileId = files[0].id;
-        currentFileId = activeFileId;
-
+        // عناصر DOM
+        const authButtons = document.getElementById('authButtons');
+        const authModal = document.getElementById('authModal');
+        const authModalTitle = document.getElementById('authModalTitle');
+        const signupFields = document.getElementById('signupFields');
+        const signupName = document.getElementById('signupName');
+        const authEmail = document.getElementById('authEmail');
+        const authPassword = document.getElementById('authPassword');
+        const toggleAuthLink = document.getElementById('toggleAuthLink');
+        const projectSection = document.getElementById('projectSection');
+        const fileSection = document.getElementById('fileSection');
+        const projectListEl = document.getElementById('projectList');
         const fileListEl = document.getElementById('fileList');
-        const editorTabsEl = document.getElementById('editorTabs');
         const codeEditorEl = document.getElementById('codeEditor');
         const resultsEl = document.getElementById('results');
         const statusMessageEl = document.getElementById('statusMessage');
         const addFileBtn = document.getElementById('addFileBtn');
         const runBtn = document.getElementById('runBtn');
+        const saveProjectBtn = document.getElementById('saveProjectBtn');
+        const newProjectBtn = document.getElementById('newProjectBtn');
+        const currentProjectNameEl = document.getElementById('currentProjectName');
         const waveformContainer = document.getElementById('waveformContainer');
         const waveformDiv = document.getElementById('waveform');
-        const sidebar = document.getElementById('sidebar');
-        const bottomPanel = document.getElementById('bottomPanel');
 
+        // ===== دوال المصادقة =====
+        function isLoggedIn() { return authToken !== null; }
+
+        function showAuthModal(mode) {
+            authMode = mode;
+            if (mode === 'login') {
+                authModalTitle.textContent = 'تسجيل الدخول';
+                signupFields.style.display = 'none';
+                toggleAuthLink.textContent = 'إنشاء حساب';
+            } else {
+                authModalTitle.textContent = 'إنشاء حساب';
+                signupFields.style.display = 'block';
+                toggleAuthLink.textContent = 'تسجيل الدخول';
+            }
+            authModal.style.display = 'flex';
+        }
+
+        function hideAuthModal() { authModal.style.display = 'none'; }
+
+        function toggleAuthMode() {
+            if (authMode === 'login') showAuthModal('signup');
+            else showAuthModal('login');
+        }
+
+        async function submitAuth() {
+            const email = authEmail.value.trim();
+            const password = authPassword.value;
+            const name = signupName.value.trim();
+
+            if (!email || !password) { alert('الرجاء إدخال البريد وكلمة المرور'); return; }
+
+            const url = authMode === 'login' ? `${API_BASE}/auth/login` : `${API_BASE}/auth/signup`;
+            const body = authMode === 'login' ? { email, password } : { email, password, name };
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'فشل');
+                if (authMode === 'login') {
+                    authToken = data.access_token;
+                    localStorage.setItem('wasl_token', authToken);
+                    currentUser = data.user;
+                }
+                hideAuthModal();
+                updateUI();
+            } catch (err) {
+                alert('خطأ: ' + err.message);
+            }
+        }
+
+        function logout() {
+            authToken = null;
+            currentUser = null;
+            localStorage.removeItem('wasl_token');
+            projects = [];
+            files = [];
+            currentProjectId = null;
+            updateUI();
+        }
+
+        // ===== دوال المشاريع =====
+        async function fetchProjects() {
+            if (!isLoggedIn()) return;
+            try {
+                const res = await fetch(`${API_BASE}/projects`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                if (res.ok) {
+                    projects = await res.json();
+                    renderProjectList();
+                } else {
+                    throw new Error('فشل تحميل المشاريع');
+                }
+            } catch (err) {
+                alert('خطأ: ' + err.message);
+            }
+        }
+
+        function renderProjectList() {
+            projectListEl.innerHTML = '';
+            projects.forEach(p => {
+                const li = document.createElement('li');
+                li.textContent = p.name;
+                li.addEventListener('click', () => openProject(p.id));
+                projectListEl.appendChild(li);
+            });
+        }
+
+        async function openProject(projectId) {
+            try {
+                const res = await fetch(`${API_BASE}/projects/${projectId}`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                if (res.ok) {
+                    const project = await res.json();
+                    currentProjectId = project.id;
+                    currentProjectNameEl.textContent = project.name;
+                    files = project.files.map(f => ({ id: generateId(), name: f.name, content: f.content }));
+                    if (files.length > 0) {
+                        currentFileId = files[0].id;
+                        activeFileId = currentFileId;
+                        codeEditorEl.value = files[0].content;
+                    } else {
+                        currentFileId = null;
+                        activeFileId = null;
+                        codeEditorEl.value = '';
+                    }
+                    fileSection.style.display = 'flex';
+                    renderFileList();
+                    renderTabs();
+                } else {
+                    throw new Error('فشل تحميل المشروع');
+                }
+            } catch (err) {
+                alert('خطأ: ' + err.message);
+            }
+        }
+
+        async function createNewProject(name) {
+            try {
+                const res = await fetch(`${API_BASE}/projects`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({ name })
+                });
+                if (res.ok) {
+                    const project = await res.json();
+                    projects.push(project);
+                    renderProjectList();
+                    openProject(project.id);
+                } else {
+                    const data = await res.json();
+                    throw new Error(data.detail || 'فشل الإنشاء');
+                }
+            } catch (err) {
+                alert('خطأ: ' + err.message);
+            }
+        }
+
+        async function saveCurrentProject() {
+            if (!currentProjectId) { alert('لا يوجد مشروع مفتوح'); return; }
+            saveCurrentFile(); // لضمان حفظ الملف الحالي في المصفوفة
+            try {
+                const res = await fetch(`${API_BASE}/projects/${currentProjectId}/files`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({ files: files.map(f => ({ name: f.name, content: f.content })) })
+                });
+                if (res.ok) {
+                    alert('تم الحفظ بنجاح');
+                } else {
+                    const data = await res.json();
+                    throw new Error(data.detail || 'فشل الحفظ');
+                }
+            } catch (err) {
+                alert('خطأ: ' + err.message);
+            }
+        }
+
+        // ===== دوال الملفات (مستندة إلى المصادر السابقة) =====
         function renderFileList() {
             fileListEl.innerHTML = '';
             files.forEach(file => {
@@ -382,13 +636,14 @@
         }
 
         function renderTabs() {
-            editorTabsEl.innerHTML = '';
+            const tabsEl = document.getElementById('editorTabs');
+            tabsEl.innerHTML = '';
             files.forEach(file => {
                 const tab = document.createElement('div');
                 tab.className = 'tab' + (file.id === currentFileId ? ' active' : '');
                 tab.textContent = file.name;
                 tab.addEventListener('click', () => setCurrentFile(file.id));
-                editorTabsEl.appendChild(tab);
+                tabsEl.appendChild(tab);
             });
         }
 
@@ -405,22 +660,15 @@
         }
 
         function saveCurrentFile() {
+            if (currentFileId === null) return;
             const file = files.find(f => f.id === currentFileId);
             if (file) {
                 file.content = codeEditorEl.value;
-                saveFiles();
             }
-        }
-
-        function saveFiles() {
-            localStorage.setItem('wasl_files', JSON.stringify(files));
         }
 
         function deleteFile(id) {
-            if (files.length <= 1) {
-                alert('لا يمكن حذف جميع الملفات');
-                return;
-            }
+            if (files.length <= 1) { alert('لا يمكن حذف جميع الملفات'); return; }
             if (id === currentFileId) {
                 files = files.filter(f => f.id !== id);
                 currentFileId = files[0].id;
@@ -429,7 +677,6 @@
             } else {
                 files = files.filter(f => f.id !== id);
             }
-            saveFiles();
             renderFileList();
             renderTabs();
         }
@@ -443,7 +690,6 @@
             }
             const newFile = { id: generateId(), name, content: '' };
             files.push(newFile);
-            saveFiles();
             renderFileList();
             renderTabs();
             setCurrentFile(newFile.id);
@@ -453,96 +699,7 @@
             return 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
         }
 
-        // ===== رسم الموجات =====
-        function drawWaveforms(vcdData) {
-            if (!vcdData || !vcdData.signals || vcdData.signals.length === 0) {
-                waveformContainer.style.display = 'none';
-                waveformDiv.innerHTML = '';
-                return;
-            }
-            waveformContainer.style.display = 'block';
-            waveformDiv.innerHTML = '';
-
-            const maxTime = vcdData.max_time || 1;
-            const signals = vcdData.signals;
-
-            const binarySignals = signals.filter(s => s.width === 1);
-            const multiSignals = signals.filter(s => s.width > 1);
-            const orderedSignals = [...binarySignals, ...multiSignals];
-
-            orderedSignals.forEach(sig => {
-                const row = document.createElement('div');
-                row.className = 'waveform-row';
-
-                const nameDiv = document.createElement('div');
-                nameDiv.className = 'waveform-name';
-                nameDiv.textContent = sig.name;
-                row.appendChild(nameDiv);
-
-                const trackDiv = document.createElement('div');
-                trackDiv.className = 'waveform-track';
-                row.appendChild(trackDiv);
-
-                const values = sig.values;
-                if (values.length === 0) {
-                    waveformDiv.appendChild(row);
-                    return;
-                }
-
-                const isBinary = (sig.width === 1);
-
-                const mergedValues = [];
-                for (const [t, v] of values) {
-                    if (mergedValues.length > 0 && mergedValues[mergedValues.length - 1][0] === t) {
-                        mergedValues[mergedValues.length - 1] = [t, v];
-                    } else {
-                        mergedValues.push([t, v]);
-                    }
-                }
-
-                for (let i = 0; i < mergedValues.length; i++) {
-                    const [startTime, startValue] = mergedValues[i];
-                    const endTime = (i + 1 < mergedValues.length) ? mergedValues[i + 1][0] : maxTime;
-                    if (endTime <= startTime) continue;
-
-                    const leftPercent = (startTime / maxTime) * 100;
-                    const widthPercent = ((endTime - startTime) / maxTime) * 100;
-
-                    const segment = document.createElement('div');
-                    segment.className = 'waveform-segment';
-
-                    if (isBinary) {
-                        if (startValue === '1') segment.classList.add('high');
-                        else if (startValue === '0') segment.classList.add('low');
-                        else segment.classList.add('xz');
-                        segment.textContent = startValue;
-                    } else {
-                        segment.classList.add('multibit');
-                        segment.textContent = startValue;
-                    }
-
-                    segment.style.left = leftPercent + '%';
-                    segment.style.width = widthPercent + '%';
-                    segment.title = `${sig.name} = ${startValue} (${startTime} - ${endTime})`;
-                    trackDiv.appendChild(segment);
-                }
-
-                waveformDiv.appendChild(row);
-            });
-
-            const axisDiv = document.createElement('div');
-            axisDiv.className = 'waveform-time-axis';
-            const ticks = 10;
-            for (let i = 0; i <= ticks; i++) {
-                const tick = document.createElement('span');
-                const timeVal = (i / ticks) * maxTime;
-                tick.textContent = timeVal.toFixed(0);
-                axisDiv.appendChild(tick);
-            }
-            waveformDiv.appendChild(axisDiv);
-        }
-
-        // ===== تشغيل المحاكاة =====
+        // ===== دوال المحاكاة والموجات (كما في النسخة السابقة) =====
         async function runSimulation() {
             saveCurrentFile();
             resultsEl.textContent = 'جارٍ التشغيل...';
@@ -581,26 +738,101 @@
             }
         }
 
-        // ===== وظائف السحب =====
+        function drawWaveforms(vcdData) {
+            if (!vcdData || !vcdData.signals || vcdData.signals.length === 0) {
+                waveformContainer.style.display = 'none';
+                waveformDiv.innerHTML = '';
+                return;
+            }
+            waveformContainer.style.display = 'block';
+            waveformDiv.innerHTML = '';
+
+            const maxTime = vcdData.max_time || 1;
+            const signals = vcdData.signals;
+            const binarySignals = signals.filter(s => s.width === 1);
+            const multiSignals = signals.filter(s => s.width > 1);
+            const orderedSignals = [...binarySignals, ...multiSignals];
+
+            orderedSignals.forEach(sig => {
+                const row = document.createElement('div');
+                row.className = 'waveform-row';
+                const nameDiv = document.createElement('div');
+                nameDiv.className = 'waveform-name';
+                nameDiv.textContent = sig.name;
+                row.appendChild(nameDiv);
+
+                const trackDiv = document.createElement('div');
+                trackDiv.className = 'waveform-track';
+                row.appendChild(trackDiv);
+
+                const values = sig.values;
+                if (values.length === 0) { waveformDiv.appendChild(row); return; }
+
+                const isBinary = (sig.width === 1);
+                const mergedValues = [];
+                for (const [t, v] of values) {
+                    if (mergedValues.length > 0 && mergedValues[mergedValues.length - 1][0] === t) {
+                        mergedValues[mergedValues.length - 1] = [t, v];
+                    } else {
+                        mergedValues.push([t, v]);
+                    }
+                }
+
+                for (let i = 0; i < mergedValues.length; i++) {
+                    const [startTime, startValue] = mergedValues[i];
+                    const endTime = (i + 1 < mergedValues.length) ? mergedValues[i + 1][0] : maxTime;
+                    if (endTime <= startTime) continue;
+                    const leftPercent = (startTime / maxTime) * 100;
+                    const widthPercent = ((endTime - startTime) / maxTime) * 100;
+
+                    const segment = document.createElement('div');
+                    segment.className = 'waveform-segment';
+                    if (isBinary) {
+                        if (startValue === '1') segment.classList.add('high');
+                        else if (startValue === '0') segment.classList.add('low');
+                        else segment.classList.add('xz');
+                        segment.textContent = startValue;
+                    } else {
+                        segment.classList.add('multibit');
+                        segment.textContent = startValue;
+                    }
+                    segment.style.left = leftPercent + '%';
+                    segment.style.width = widthPercent + '%';
+                    segment.title = `${sig.name} = ${startValue} (${startTime} - ${endTime})`;
+                    trackDiv.appendChild(segment);
+                }
+                waveformDiv.appendChild(row);
+            });
+
+            const axisDiv = document.createElement('div');
+            axisDiv.className = 'waveform-time-axis';
+            const ticks = 10;
+            for (let i = 0; i <= ticks; i++) {
+                const tick = document.createElement('span');
+                const timeVal = (i / ticks) * maxTime;
+                tick.textContent = timeVal.toFixed(0);
+                axisDiv.appendChild(tick);
+            }
+            waveformDiv.appendChild(axisDiv);
+        }
+
+        // ===== مقابض السحب =====
         function initVerticalSplitter() {
             const splitter = document.getElementById('sidebarSplitter');
             let isDragging = false;
-
             splitter.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 isDragging = true;
                 splitter.classList.add('active');
                 document.body.style.userSelect = 'none';
             });
-
             window.addEventListener('mousemove', (e) => {
                 if (!isDragging) return;
                 const containerRect = document.querySelector('.container').getBoundingClientRect();
                 let newWidth = e.clientX - containerRect.left;
                 newWidth = Math.min(500, Math.max(150, newWidth));
-                sidebar.style.width = newWidth + 'px';
+                document.getElementById('sidebar').style.width = newWidth + 'px';
             });
-
             window.addEventListener('mouseup', () => {
                 isDragging = false;
                 splitter.classList.remove('active');
@@ -611,22 +843,19 @@
         function initBottomSplitter() {
             const splitter = document.getElementById('bottomSplitter');
             let isDragging = false;
-
             splitter.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 isDragging = true;
                 splitter.classList.add('active');
                 document.body.style.userSelect = 'none';
             });
-
             window.addEventListener('mousemove', (e) => {
                 if (!isDragging) return;
                 const editorRect = document.querySelector('.editor-pane').getBoundingClientRect();
                 let newHeight = editorRect.bottom - e.clientY - splitter.offsetHeight;
                 newHeight = Math.max(100, newHeight);
-                bottomPanel.style.height = newHeight + 'px';
+                document.getElementById('bottomPanel').style.height = newHeight + 'px';
             });
-
             window.addEventListener('mouseup', () => {
                 isDragging = false;
                 splitter.classList.remove('active');
@@ -639,7 +868,6 @@
             const resultsDiv = document.getElementById('results');
             let isDragging = false;
             let startY, startHeight;
-
             splitter.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 isDragging = true;
@@ -648,19 +876,17 @@
                 startHeight = resultsDiv.offsetHeight;
                 document.body.style.userSelect = 'none';
             });
-
             window.addEventListener('mousemove', (e) => {
                 if (!isDragging) return;
                 const deltaY = e.clientY - startY;
                 let newHeight = startHeight + deltaY;
-                const panelRect = bottomPanel.getBoundingClientRect();
+                const panelRect = document.getElementById('bottomPanel').getBoundingClientRect();
                 const runBarHeight = document.querySelector('.run-bar').offsetHeight;
                 const minWaveformHeight = 100;
                 const maxResultsHeight = panelRect.height - runBarHeight - minWaveformHeight - splitter.offsetHeight;
                 newHeight = Math.min(maxResultsHeight, Math.max(50, newHeight));
                 resultsDiv.style.height = newHeight + 'px';
             });
-
             window.addEventListener('mouseup', () => {
                 isDragging = false;
                 splitter.classList.remove('active');
@@ -668,25 +894,69 @@
             });
         }
 
-        // التهيئة
-        renderFileList();
-        renderTabs();
-        const initialFile = files.find(f => f.id === currentFileId);
-        if (initialFile) codeEditorEl.value = initialFile.content;
+        // ===== تحديث الواجهة العامة =====
+        function updateUI() {
+            if (isLoggedIn()) {
+                authButtons.innerHTML = `<span style="color:white;">مرحباً، ${currentUser?.name || currentUser?.email || ''}</span>
+                    <button onclick="logout()">تسجيل خروج</button>`;
+                projectSection.style.display = 'flex';
+                fileSection.style.display = 'none';
+                if (currentUser) fetchProjects();
+            } else {
+                authButtons.innerHTML = `<button onclick="showAuthModal('login')">تسجيل دخول</button>
+                    <button onclick="showAuthModal('signup')">إنشاء حساب</button>`;
+                projectSection.style.display = 'none';
+                fileSection.style.display = 'none';
+            }
+        }
 
-        addFileBtn.addEventListener('click', addFile);
-        runBtn.addEventListener('click', runSimulation);
+        // ===== التهيئة =====
+        async function init() {
+            updateUI();
+            if (isLoggedIn()) {
+                try {
+                    const res = await fetch(`${API_BASE}/auth/me`, {
+                        headers: { 'Authorization': `Bearer ${authToken}` }
+                    });
+                    if (res.ok) {
+                        currentUser = await res.json();
+                        updateUI();
+                    } else {
+                        logout();
+                    }
+                } catch (e) {
+                    logout();
+                }
+            }
+            newProjectBtn.addEventListener('click', async () => {
+                const name = prompt('اسم المشروع:');
+                if (name) await createNewProject(name);
+            });
+            saveProjectBtn.addEventListener('click', saveCurrentProject);
+            addFileBtn.addEventListener('click', addFile);
+            runBtn.addEventListener('click', runSimulation);
 
-        let saveTimer;
-        codeEditorEl.addEventListener('input', () => {
-            clearTimeout(saveTimer);
-            saveTimer = setTimeout(saveCurrentFile, 300);
-        });
-        window.addEventListener('beforeunload', saveCurrentFile);
+            initVerticalSplitter();
+            initBottomSplitter();
+            initResultsWaveSplitter();
 
-        initVerticalSplitter();
-        initBottomSplitter();
-        initResultsWaveSplitter();
+            // حفظ تلقائي عند الكتابة
+            let saveTimer;
+            codeEditorEl.addEventListener('input', () => {
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(() => saveCurrentFile(), 300);
+            });
+            window.addEventListener('beforeunload', saveCurrentFile);
+        }
+
+        // ربط دوال عامة للنوافذ
+        window.showAuthModal = showAuthModal;
+        window.hideAuthModal = hideAuthModal;
+        window.submitAuth = submitAuth;
+        window.toggleAuthMode = toggleAuthMode;
+        window.logout = logout;
+
+        init();
     </script>
 </body>
 </html>

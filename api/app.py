@@ -5,14 +5,151 @@ import tempfile
 import json
 from pathlib import Path
 from typing import List, Optional
+from datetime import datetime, timedelta
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status
 from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, ForeignKey
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, Session, relationship
+import jwt
+import bcrypt
 
-app = FastAPI(title="WASL Simulator API", version="0.9.1-debug")
+# ===== إعداد SQLAlchemy =====
+SQLALCHEMY_DATABASE_URL = "sqlite:///./wasl.db"
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
 
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+# ===== إعداد كلمات المرور والتوكن =====
+SECRET_KEY = "wasl-secret-key-change-in-production"  # غيّرها في الإنتاج
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60  # 24 ساعة
+
+# ===== نماذج قاعدة البيانات =====
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, unique=True, index=True, nullable=False)
+    password_hash = Column(String, nullable=False)
+    name = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    projects = relationship("Project", back_populates="owner")
+
+class Project(Base):
+    __tablename__ = "projects"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    visibility = Column(String, default="private")  # private, shared, public
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    owner = relationship("User", back_populates="projects")
+    files = relationship("FileModel", back_populates="project", cascade="all, delete-orphan")
+
+class FileModel(Base):
+    __tablename__ = "files"
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    name = Column(String, nullable=False)
+    content = Column(Text, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    project = relationship("Project", back_populates="files")
+
+# إنشاء الجداول
+Base.metadata.create_all(bind=engine)
+
+# ===== دوال مساعدة =====
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+def hash_password(password: str) -> str:
+    # bcrypt يتعامل مع 72 بايت فقط، لذا نقوم بالقص إذا لزم
+    password_bytes = password.encode('utf-8')[:72]
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(password_bytes, salt)
+    return hashed.decode('utf-8')
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    password_bytes = plain_password.encode('utf-8')[:72]
+    hashed_bytes = hashed_password.encode('utf-8')
+    return bcrypt.checkpw(password_bytes, hashed_bytes)
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+security = HTTPBearer()
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="غير مصرح بالوصول",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = int(payload.get("sub"))
+        if user_id is None:
+            raise credentials_exception
+    except Exception:
+        raise credentials_exception
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise credentials_exception
+    return user
+
+# ===== نماذج Pydantic =====
+class SignupRequest(BaseModel):
+    email: str
+    password: str
+    name: Optional[str] = None
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+class ProjectCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+class ProjectUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+class FileListUpdate(BaseModel):
+    files: List[dict]
+
+# ===== إعداد التطبيق =====
+app = FastAPI(title="WASL Platform API", version="1.0.0")
+
+# ===== أقسام المحاكاة =====
+MAX_FILE_SIZE = 10 * 1024 * 1024
 DOCKER_IMAGE = "wasl-sim"
 
 class CodeFile(BaseModel):
@@ -23,25 +160,15 @@ class SimulateRequest(BaseModel):
     files: List[CodeFile]
     top_module: Optional[str] = "testbench"
 
-
 def parse_vcd(vcd_path: Path) -> dict:
-    """
-    يقرأ ملف VCD ويستخرج الإشارات وقيمها عبر الزمن.
-    يدعم الإشارات 1-bit والمتعددة، ويفكك المتعددة إلى بتات فردية.
-    """
-    print(f"[DEBUG] parse_vcd: قراءة الملف {vcd_path}")
     signals = {}
     current_time = 0
     max_time = 0
-    var_defs = {}  # code -> (name, width)
-
-    # نمط لاستخراج قيمة ومعرّف: مثل b0011! أو 0! أو 1"
-    value_pattern = re.compile(r'(b[01xz]+|[01xz])([!-~])')
+    var_defs = {}
 
     with open(vcd_path, 'r', encoding='utf-8') as f:
         for line in f:
             line = line.strip()
-            # معالجة تعريفات الإشارات
             if line.startswith('$var'):
                 parts = line.split()
                 if len(parts) >= 5:
@@ -57,40 +184,30 @@ def parse_vcd(vcd_path: Path) -> dict:
                 current_time = int(line[1:])
                 max_time = max(max_time, current_time)
                 continue
-            # معالجة تغييرات القيم: نزيل المسافات ثم نبحث عن أزواج (قيمة، معرّف)
             if line and not line.startswith('$'):
-                clean_line = line.replace(' ', '')
-                for m in value_pattern.finditer(clean_line):
-                    value_str = m.group(1)
-                    code = m.group(2)
+                tokens = line.split()
+                for token in tokens:
+                    if not token:
+                        continue
+                    code = token[-1]
                     if code in var_defs:
                         name, width = var_defs[code]
-                        # إزالة حرف b الزائد في القيم الثنائية
+                        value_str = token[:-1]
                         if value_str.startswith(('b', 'B')):
                             value_str = value_str[1:]
-                        # تطبيع الطول: إضافة أصفار بادئة إذا لزم
                         if len(value_str) < width and all(c in '01' for c in value_str):
                             value_str = value_str.rjust(width, '0')
                         signals[name]['values'].append((current_time, value_str))
 
-    print(f"[DEBUG] parse_vcd: تم العثور على {len(signals)} إشارة")
-    for name, data in signals.items():
-        print(f"[DEBUG] parse_vcd: إشارة '{name}' width={data['width']} عدد القيم={len(data['values'])}")
-        if data['values']:
-            print(f"    أول 5 قيم: {data['values'][:5]}")
-
-    # بناء قائمة الإشارات النهائية مع تفكيك المتجهات
     signal_list = []
     for name, data in signals.items():
         data['values'].sort(key=lambda x: x[0])
         width = data.get('width', 1)
-
         signal_list.append({
             'name': name,
             'width': width,
             'values': data['values']
         })
-
         if width > 1:
             for bit_idx in range(width):
                 bit_name = f"{name}[{bit_idx}]"
@@ -107,16 +224,10 @@ def parse_vcd(vcd_path: Path) -> dict:
                     'values': bit_values
                 })
 
-    print(f"[DEBUG] parse_vcd: إجمالي الإشارات بعد التفكيك = {len(signal_list)}")
     return {'signals': signal_list, 'max_time': max_time}
 
-
-def run_docker_simulation(design_dir: Path, design_files: List[str], top_module: str) -> tuple[str, str, int]:
-    compile_cmd = (
-        "iverilog -o sim " + " ".join(design_files) + " && vvp sim"
-    )
-
-    print(f"[DEBUG] run_docker: تشغيل الأمر {compile_cmd} في {design_dir}")
+def run_docker_simulation(design_dir: Path, design_files: List[str], top_module: str):
+    compile_cmd = "iverilog -o sim " + " ".join(design_files) + " && vvp sim"
     docker_cmd = [
         "docker", "run", "--rm",
         "-v", f"{design_dir}:/workdir",
@@ -124,40 +235,21 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
         DOCKER_IMAGE,
         "sh", "-c", compile_cmd
     ]
-
     try:
-        result = subprocess.run(
-            docker_cmd,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False
-        )
+        result = subprocess.run(docker_cmd, capture_output=True, text=True, timeout=60, check=False)
         stdout = result.stdout
         stderr = result.stderr
-        print(f"[DEBUG] run_docker: stdout:\n{stdout}")
-        print(f"[DEBUG] run_docker: stderr:\n{stderr}")
-
         vcd_size = 0
         for vcd in design_dir.glob("*.vcd"):
             vcd_size += vcd.stat().st_size
-        print(f"[DEBUG] run_docker: حجم ملفات VCD = {vcd_size}")
-
         return stdout, stderr, vcd_size
     except subprocess.TimeoutExpired:
-        print("[DEBUG] run_docker: انتهت مهلة المحاكاة")
-        return "", "انتهت مهلة المحاكاة (60 ثانية) وأُلغيت المهمة.", 0
+        return "", "انتهت مهلة المحاكاة (60 ثانية).", 0
     except Exception as e:
-        print(f"[DEBUG] run_docker: خطأ: {str(e)}")
-        return "", f"حدث خطأ أثناء تنفيذ Docker: {str(e)}", 0
-
+        return "", f"خطأ: {e}", 0
 
 @app.post("/api/simulate")
 async def simulate(request: SimulateRequest):
-    print(f"[DEBUG] /api/simulate: استقبال {len(request.files)} ملف")
-    for f in request.files:
-        print(f"    {f.name} ({len(f.content)} بايت)")
-
     if not request.files:
         raise HTTPException(status_code=400, detail="يجب إرسال ملف واحد على الأقل")
 
@@ -177,43 +269,128 @@ async def simulate(request: SimulateRequest):
             file_path.write_text(f.content, encoding="utf-8")
             design_files.append(f.name)
 
-        stdout, stderr, vcd_size = run_docker_simulation(
-            tmp_path, design_files, request.top_module
-        )
+        stdout, stderr, vcd_size = run_docker_simulation(tmp_path, design_files, request.top_module)
 
         vcd_data = None
         for vcd_file in tmp_path.glob("*.vcd"):
             if vcd_file.exists() and vcd_file.stat().st_size > 0:
-                print(f"[DEBUG] /api/simulate: وجدنا ملف VCD {vcd_file}")
                 try:
                     vcd_data = parse_vcd(vcd_file)
-                    print(f"[DEBUG] /api/simulate: vcd_data keys={list(vcd_data.keys())}")
-                    print(f"[DEBUG] /api/simulate: عدد الإشارات={len(vcd_data['signals'])}")
-                except Exception as e:
-                    print(f"[DEBUG] /api/simulate: فشل تحليل VCD: {e}")
+                except Exception:
                     vcd_data = None
                 break
 
-        response = {
+        return JSONResponse({
             "success": stderr == "" or "خطأ" not in stderr,
             "stdout": stdout,
             "stderr": stderr,
             "vcd_size": vcd_size,
             "vcd_data": vcd_data
-        }
-        print(f"[DEBUG] /api/simulate: إرجاع استجابة نجاح={response['success']}")
-        return JSONResponse(response)
+        })
 
+# ===== نقاط نهاية المصادقة =====
+@app.post("/api/auth/signup", status_code=status.HTTP_201_CREATED)
+async def signup(data: SignupRequest, db: Session = Depends(get_db)):
+    existing = db.query(User).filter(User.email == data.email).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="البريد مسجل مسبقًا")
+    user = User(
+        email=data.email,
+        password_hash=hash_password(data.password),
+        name=data.name
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return {"message": "تم إنشاء الحساب بنجاح"}
 
-# نقاط أخرى مثل /simulate و /health و / موجودة كما في النسخة السابقة
-# ... (تجدها في النسخة الكاملة السابقة، لم تتغير)
+@app.post("/api/auth/login")
+async def login(data: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == data.email).first()
+    if not user or not verify_password(data.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة")
+    token = create_access_token({"sub": str(user.id)})
+    return {
+        "access_token": token,
+        "user": {"id": user.id, "email": user.email, "name": user.name}
+    }
 
+@app.get("/api/auth/me")
+async def me(current_user: User = Depends(get_current_user)):
+    return {"id": current_user.id, "email": current_user.email, "name": current_user.name}
 
-@app.get("/health")
-async def health():
-    return {"status": "ok"}
+# ===== نقاط نهاية المشاريع =====
+@app.post("/api/projects", status_code=status.HTTP_201_CREATED)
+async def create_project(data: ProjectCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = Project(owner_id=current_user.id, name=data.name, description=data.description)
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return {"id": project.id, "name": project.name, "description": project.description}
 
+@app.get("/api/projects")
+async def list_projects(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    projects = db.query(Project).filter(Project.owner_id == current_user.id).all()
+    return [
+        {"id": p.id, "name": p.name, "description": p.description, "visibility": p.visibility}
+        for p in projects
+    ]
 
+@app.get("/api/projects/{project_id}")
+async def get_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="المشروع غير موجود")
+    files = [{"name": f.name, "content": f.content} for f in project.files]
+    return {
+        "id": project.id,
+        "name": project.name,
+        "description": project.description,
+        "visibility": project.visibility,
+        "files": files
+    }
+
+@app.put("/api/projects/{project_id}")
+async def update_project(project_id: int, data: ProjectUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="المشروع غير موجود")
+    if data.name is not None:
+        project.name = data.name
+    if data.description is not None:
+        project.description = data.description
+    db.commit()
+    return {"message": "تم التحديث"}
+
+@app.delete("/api/projects/{project_id}")
+async def delete_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="المشروع غير موجود")
+    db.delete(project)
+    db.commit()
+    return {"message": "تم حذف المشروع"}
+
+@app.put("/api/projects/{project_id}/files")
+async def save_project_files(project_id: int, data: FileListUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="المشروع غير موجود")
+    # حذف الملفات القديمة
+    for f in project.files:
+        db.delete(f)
+    # إضافة الملفات الجديدة
+    for file_data in data.files:
+        name = file_data.get("name")
+        content = file_data.get("content", "")
+        if not name:
+            continue
+        file_model = FileModel(project_id=project.id, name=name, content=content)
+        db.add(file_model)
+    db.commit()
+    return {"message": "تم حفظ الملفات"}
+
+# ===== تقديم الواجهة =====
 @app.get("/", response_class=HTMLResponse)
 async def read_index():
     return FileResponse("index.html")

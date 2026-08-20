@@ -1,0 +1,337 @@
+% !TeX program = XeLaTeX
+\documentclass[12pt,a4paper]{report}
+
+% ==== الحزم ====
+\usepackage{fontspec}
+
+\usepackage{xcolor}
+\definecolor{mainblue}{RGB}{0,102,153}
+
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=mainblue,
+  urlcolor=mainblue,
+  citecolor=mainblue
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+
+\usepackage{enumitem}
+\setlist[itemize]{label=--, leftmargin=*}
+\setlist[enumerate]{label=\arabic*., leftmargin=*}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{mainblue}}
+  {\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{mainblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection}{1em}{}
+
+% ==== اللغة ====
+\usepackage{polyglossia}
+\setmainlanguage{arabic}
+\setotherlanguage{english}
+
+\setmainfont{Amiri}[
+  Script=Arabic,
+  Scale=1.1
+]
+\newfontfamily\arabicfont[Script=Arabic]{Amiri}
+\newfontfamily\englishfont{Latin Modern Roman}
+\newfontfamily\arabicfonttt[Script=Arabic]{Amiri}
+\setmonofont{Latin Modern Mono}
+
+% ==== بداية المستند ====
+\begin{document}
+
+% صفحة العنوان
+\begin{titlepage}
+\centering
+{\Huge\bfseries\color{mainblue} وثيقة تصميم قاعدة البيانات وواجهات API\par}
+\vspace{0.5cm}
+{\LARGE منصة وَصْل – المحاكاة عن بُعد لتصميم المعالجات\par}
+\vspace{0.5cm}
+{\large الإصدار 1.0\par}
+\vspace{1.5cm}
+{\Large التاريخ: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large المالك: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large الحالة: مسودة للمراجعة\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============ 1. المقدمة ============
+\chapter{المقدمة}
+هذه الوثيقة تصف هيكل قاعدة البيانات وواجهات برمجة التطبيقات (\textenglish{API}) المقترحة لمنصة **وَصْل**. تهدف الوثيقة إلى توفير مرجع واضح للمطورين لتطبيق نظام تسجيل المستخدمين وإدارة المشاريع والملفات على الخادم، بدلاً من الاعتماد على التخزين المحلي في المتصفح كما في النموذج الأولي.
+
+\section{الأهداف}
+\begin{itemize}
+    \item دعم حسابات مستخدمين متعددة مع حماية كلمات المرور.
+    \item تخزين المشاريع والملفات بشكل دائم على الخادم.
+    \item السماح بمشاركة المشاريع بين المستخدمين (للمرحلة القادمة).
+    \item توفير واجهات \textenglish{API} واضحة وقابلة للتوسع.
+    \item الحفاظ على بساطة التنفيذ الأولي باستخدام \textenglish{SQLite} مع إمكانية الترقية إلى \textenglish{PostgreSQL}.
+\end{itemize}
+
+\section{النطاق}
+يغطي هذا المستند:
+\begin{itemize}
+    \item جداول قاعدة البيانات والعلاقات بينها.
+    \item نقاط نهاية \textenglish{API} للمصادقة والمشاريع والملفات.
+    \item أسلوب المصادقة باستخدام \textenglish{JWT}.
+    \item ملاحظات حول الأمان والخصوصية.
+\end{itemize}
+لا يغطي هذا المستند تفاصيل المحاكاة أو عارض الموجات.
+
+% ============ 2. هيكل قاعدة البيانات ============
+\chapter{هيكل قاعدة البيانات}
+
+\section{اختيار نظام قاعدة البيانات}
+في المرحلة الأولية سنستخدم \textenglish{SQLite} عبر طبقة \textenglish{SQLAlchemy}. هذا يسمح بالانتقال لاحقًا إلى \textenglish{PostgreSQL} دون تغييرات جذرية في الكود.
+
+\section{الجداول}
+
+\subsection{جدول \textenglish{users}}
+يخزن معلومات حسابات المستخدمين.
+
+\begin{center}
+\begin{tabular}{|p{0.25\textwidth}|p{0.25\textwidth}|p{0.4\textwidth}|}
+\hline
+\textbf{العمود} & \textbf{النوع} & \textbf{ملاحظات} \\
+\hline
+\textenglish{id} & \textenglish{INTEGER} & مفتاح أساسي، تلقائي \\
+\hline
+\textenglish{email} & \textenglish{TEXT} & فريد، غير فارغ، يُستخدم لتسجيل الدخول \\
+\hline
+\textenglish{password\_hash} & \textenglish{TEXT} & تجزئة كلمة المرور (\textenglish{bcrypt}) \\
+\hline
+\textenglish{name} & \textenglish{TEXT} & الاسم الكامل للمستخدم \\
+\hline
+\textenglish{created\_at} & \textenglish{DATETIME} & تاريخ الإنشاء \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{جدول \textenglish{projects}}
+يخزن المشاريع التي يملكها المستخدمون.
+
+\begin{center}
+\begin{tabular}{|p{0.25\textwidth}|p{0.25\textwidth}|p{0.4\textwidth}|}
+\hline
+\textbf{العمود} & \textbf{النوع} & \textbf{ملاحظات} \\
+\hline
+\textenglish{id} & \textenglish{INTEGER} & مفتاح أساسي \\
+\hline
+\textenglish{owner\_id} & \textenglish{INTEGER} & مفتاح أجنبي إلى \textenglish{users.id} \\
+\hline
+\textenglish{name} & \textenglish{TEXT} & اسم المشروع \\
+\hline
+\textenglish{description} & \textenglish{TEXT} & وصف اختياري \\
+\hline
+\textenglish{visibility} & \textenglish{TEXT} & \textenglish{private} / \textenglish{shared} / \textenglish{public} \\
+\hline
+\textenglish{created\_at} & \textenglish{DATETIME} & تاريخ الإنشاء \\
+\hline
+\textenglish{updated\_at} & \textenglish{DATETIME} & تاريخ آخر تعديل \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{جدول \textenglish{files}}
+يخزن ملفات المشروع.
+
+\begin{center}
+\begin{tabular}{|p{0.25\textwidth}|p{0.25\textwidth}|p{0.4\textwidth}|}
+\hline
+\textbf{العمود} & \textbf{النوع} & \textbf{ملاحظات} \\
+\hline
+\textenglish{id} & \textenglish{INTEGER} & مفتاح أساسي \\
+\hline
+\textenglish{project\_id} & \textenglish{INTEGER} & مفتاح أجنبي إلى \textenglish{projects.id} \\
+\hline
+\textenglish{name} & \textenglish{TEXT} & اسم الملف \\
+\hline
+\textenglish{content} & \textenglish{TEXT} & محتوى الكود \\
+\hline
+\textenglish{updated\_at} & \textenglish{DATETIME} & تاريخ آخر تعديل \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{جدول \textenglish{project\_members}}
+يُستخدم لاحقًا لمشاركة المشاريع بين المستخدمين.
+
+\begin{center}
+\begin{tabular}{|p{0.25\textwidth}|p{0.25\textwidth}|p{0.4\textwidth}|}
+\hline
+\textbf{العمود} & \textbf{النوع} & \textbf{ملاحظات} \\
+\hline
+\textenglish{id} & \textenglish{INTEGER} & مفتاح أساسي \\
+\hline
+\textenglish{project\_id} & \textenglish{INTEGER} & مفتاح أجنبي إلى \textenglish{projects.id} \\
+\hline
+\textenglish{user\_id} & \textenglish{INTEGER} & مفتاح أجنبي إلى \textenglish{users.id} \\
+\hline
+\textenglish{permission} & \textenglish{TEXT} & \textenglish{read} / \textenglish{write} / \textenglish{admin} \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{العلاقات}
+\begin{itemize}
+    \item كل مستخدم يملك مشاريع متعددة (علاقة واحد إلى متعدد).
+    \item كل مشروع يملك ملفات متعددة (علاقة واحد إلى متعدد).
+    \item يمكن مشاركة المشروع مع مستخدمين آخرين عبر جدول \textenglish{project\_members} (علاقة متعدد إلى متعدد).
+\end{itemize}
+
+% ============ 3. المصادقة والأمان ============
+\chapter{المصادقة والأمان}
+
+\section{تسجيل الدخول}
+\begin{itemize}
+    \item يُستخدم البريد الإلكتروني وكلمة المرور لتسجيل الدخول.
+    \item تُجزّأ كلمة المرور باستخدام \textenglish{bcrypt} وتُخزَّن كـ \textenglish{password\_hash}.
+    \item عند نجاح تسجيل الدخول، يُنشئ الخادم \textenglish{JWT} يحتوي على \textenglish{user\_id}، وينتهي بعد 24 ساعة.
+\end{itemize}
+
+\section{التحقق من الهوية}
+\begin{itemize}
+    \item يرسل العميل التوكن في ترويسة \textenglish{Authorization} بصيغة \textenglish{Bearer <token>}.
+    \item يتحقق الخادم من صحة التوكن ويستخرج \textenglish{user\_id}.
+    \item أي طلب بدون توكن صالح يُرفض برسالة \textenglish{401 Unauthorized}.
+\end{itemize}
+
+\section{الصلاحيات}
+\begin{itemize}
+    \item مالك المشروع يمكنه القراءة والكتابة والحذف.
+    \item العضو بصلاحية \textenglish{write} يمكنه التعديل على الملفات.
+    \item العضو بصلاحية \textenglish{read} يمكنه القراءة فقط.
+\end{itemize}
+
+% ============ 4. واجهات API ============
+\chapter{واجهات API}
+
+\section{تهيئة عامة}
+\begin{itemize}
+    \item جميع المسارات تبدأ بـ \textenglish{/api}.
+    \item البيانات تُرسل وتُستقبل بصيغة \textenglish{JSON} ما لم يُذكر خلاف ذلك.
+    \item الاستجابات تحتوي على أكواد الحالة القياسية: \textenglish{200}, \textenglish{201}, \textenglish{400}, \textenglish{401}, \textenglish{403}, \textenglish{404}.
+\end{itemize}
+
+\section{المصادقة}
+
+\subsection{إنشاء حساب}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{POST /api/auth/signup}
+    \item \textbf{البيانات المدخلة:} \textenglish{\{ email, password, name \}}
+    \item \textbf{الاستجابة الناجحة:} \textenglish{201} مع \textenglish{\{ message: "تم إنشاء الحساب" \}}
+    \item \textbf{أخطاء:} \textenglish{400} إذا كان البريد مسجلاً مسبقًا.
+\end{itemize}
+
+\subsection{تسجيل الدخول}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{POST /api/auth/login}
+    \item \textbf{البيانات المدخلة:} \textenglish{\{ email, password \}}
+    \item \textbf{الاستجابة الناجحة:} \textenglish{200} مع \textenglish{\{ access\_token: string, user: \{ id, name, email \} \}}
+    \item \textbf{أخطاء:} \textenglish{401} إذا كانت البيانات غير صحيحة.
+\end{itemize}
+
+\subsection{جلب بيانات المستخدم الحالي}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{GET /api/auth/me}
+    \item \textbf{المصادقة:} مطلوبة.
+    \item \textbf{الاستجابة:} بيانات المستخدم.
+\end{itemize}
+
+\section{المشاريع}
+
+\subsection{إنشاء مشروع}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{POST /api/projects}
+    \item \textbf{المصادقة:} مطلوبة.
+    \item \textbf{البيانات:} \textenglish{\{ name, description? \}}
+    \item \textbf{الاستجابة:} بيانات المشروع مع \textenglish{id}.
+\end{itemize}
+
+\subsection{قائمة مشاريع المستخدم}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{GET /api/projects}
+    \item \textbf{المصادقة:} مطلوبة.
+    \item \textbf{الاستجابة:} قائمة مشاريع المستخدم.
+\end{itemize}
+
+\subsection{جلب مشروع مع ملفاته}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{GET /api/projects/\{project\_id\}}
+    \item \textbf{المصادقة:} مطلوبة، مع التحقق من الملكية أو العضوية.
+    \item \textbf{الاستجابة:} بيانات المشروع مع مصفوفة الملفات.
+\end{itemize}
+
+\subsection{تحديث بيانات المشروع}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{PUT /api/projects/\{project\_id\}}
+    \item \textbf{المصادقة:} مطلوبة، المالك فقط.
+    \item \textbf{البيانات:} \textenglish{\{ name?, description? \}}
+\end{itemize}
+
+\subsection{حذف مشروع}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{DELETE /api/projects/\{project\_id\}}
+    \item \textbf{المصادقة:} مطلوبة، المالك فقط.
+    \item \textbf{الاستجابة:} \textenglish{200} مع رسالة تأكيد.
+\end{itemize}
+
+\section{الملفات}
+
+\subsection{حفظ ملفات مشروع}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{PUT /api/projects/\{project\_id\}/files}
+    \item \textbf{المصادقة:} مطلوبة، مالك أو كاتب.
+    \item \textbf{البيانات:} \textenglish{\{ files: [ \{ name, content \}, ... ] \}}
+    \item \textbf{السلوك:} يستبدل جميع ملفات المشروع بالملفات المرسلة.
+    \item \textbf{الاستجابة:} \textenglish{200} مع رسالة نجاح.
+\end{itemize}
+
+\section{ملاحظات إضافية}
+\begin{itemize}
+    \item في المرحلة الحالية، لا توجد واجهات للمشاركة (ستُضاف لاحقًا).
+    \item يجب التحقق من حجم الملفات قبل الحفظ (الحد الأقصى 10 ميغابايت للملف، و50 ميغابايت للمشروع).
+\end{itemize}
+
+% ============ 5. خطة التنفيذ ============
+\chapter{خطة التنفيذ}
+\begin{enumerate}
+    \item تثبيت الحزم الجديدة (\textenglish{SQLAlchemy, PyJWT, passlib}).
+    \item إنشاء نماذج قاعدة البيانات في \textenglish{SQLAlchemy}.
+    \item كتابة دوال إنشاء قاعدة البيانات عند بدء التشغيل.
+    \item إضافة \textenglish{endpoints} المصادقة.
+    \item إضافة \textenglish{endpoints} المشاريع والملفات.
+    \item تحديث الواجهة الأمامية لتشمل تسجيل الدخول وإدارة المشاريع.
+    \item اختبار شامل.
+\end{enumerate}
+
+% ============ 6. خاتمة ============
+\chapter{خاتمة}
+تمثل هذه الوثيقة مرجعًا لتطوير جزء تخزين المشاريع والمستخدمين في منصة وَصْل. بعد اعتمادها، يمكن كتابة الكود مباشرة وفقًا لهذه المواصفات.
+
+\end{document}
