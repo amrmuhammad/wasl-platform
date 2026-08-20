@@ -1,0 +1,254 @@
+% !TeX program = XeLaTeX
+\documentclass[12pt,a4paper]{report}
+
+% ==== حزم أساسية ====
+\usepackage{fontspec}
+
+% ==== تحميل الحزم قبل polyglossia/bidi ====
+\usepackage{xcolor}
+\definecolor{mainblue}{RGB}{0,102,153}
+\definecolor{lightgray}{RGB}{240,240,240}
+
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=mainblue,
+  urlcolor=mainblue,
+  citecolor=mainblue
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+
+\usepackage{enumitem}
+\setlist[itemize]{label=--, leftmargin=*}
+\setlist[enumerate]{label=\arabic*., leftmargin=*}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{mainblue}}
+  {\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{mainblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection}{1em}{}
+
+% ==== تحميل polyglossia بعد الحزم أعلاه ====
+\usepackage{polyglossia}
+\setmainlanguage{arabic}
+\setotherlanguage{english}
+
+% ==== الخطوط ====
+\setmainfont{Amiri}[
+  Script=Arabic,
+  Scale=1.1
+]
+\newfontfamily\arabicfont[Script=Arabic]{Amiri}
+\newfontfamily\englishfont{Latin Modern Roman}
+\newfontfamily\arabicfonttt[Script=Arabic]{Amiri}
+\setmonofont{Latin Modern Mono}
+
+% ==== بداية المستند ====
+\begin{document}
+
+% ============ صفحة العنوان ============
+\begin{titlepage}
+\centering
+{\Huge\bfseries\color{mainblue} وثيقة تصميم عارض الموجات\par}
+\vspace{0.5cm}
+{\LARGE منصة وَصْل – المحاكاة عن بُعد لتصميم المعالجات\par}
+\vspace{0.5cm}
+{\large الإصدار 1.0\par}
+\vspace{1.5cm}
+{\Large التاريخ: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large المالك: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large الحالة: مسودة للمراجعة\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============ 1. المقدمة ============
+\chapter{المقدمة}
+هذه الوثيقة تصف معمارية عارض الموجات (\textenglish{Waveform Viewer}) لمنصة وَصْل. الغرض منها تحديد المدخلات والمخرجات والشكل المتوقع للعارض قبل الشروع في تنفيذ الكود. العارض مسؤول عن عرض نتائج المحاكاة الرقمية (إشارات منطقية) المستخرجة من ملفات \textenglish{VCD} بعد تنفيذ محاكاة \textenglish{Verilog} أو \textenglish{VHDL}.
+
+\section{الأهداف}
+\begin{itemize}
+    \item عرض الإشارات الرقمية (1-bit) بشكل واضح يُمكّن المستخدم من تمييز المستوى المرتفع (1) والمنخفض (0) بسهولة.
+    \item عرض الإشارات المتعددة البت (مثل العناوين والبيانات) كقيم نصية مرتبطة بزمن التغيير.
+    \item تقديم تجربة تفاعلية بسيطة (تكبير/تصغير، تمرير، تلميح قيم).
+    \item توفير أساس قابل للتوسع لدعم ميزات مستقبلية (قياس، بحث، مقارنة).
+\end{itemize}
+
+\section{النطاق}
+يشمل هذا التصميم الواجهة الأمامية لعارض الموجات فقط، وليس خوارزمية تحليل \textenglish{VCD} (والتي تم توثيقها في وثيقة المتطلبات الرئيسية). يفترض العارض أن البيانات المحللة متاحة بصيغة \textenglish{JSON} كما هو موضح في القسم التالي.
+
+% ============ 2. المدخلات ============
+\chapter{المدخلات}
+
+\section{مصدر البيانات}
+يستقبل عارض الموجات البيانات من الخادم بعد نجاح المحاكاة. الخادم يقوم بقراءة ملف \textenglish{VCD} وتحويله إلى بنية \textenglish{JSON} تحتوي على الإشارات وقيمها عبر الزمن.
+
+\section{بنية البيانات المدخلة}
+البنية المقترحة هي كائن \textenglish{JSON} بالشكل التالي:
+
+\begin{english}
+\begin{verbatim}
+{
+  "signals": [
+    {
+      "name": "clk",
+      "width": 1,
+      "values": [
+        [0, "0"],
+        [5, "1"],
+        [10, "0"]
+      ]
+    },
+    {
+      "name": "data",
+      "width": 8,
+      "values": [
+        [0, "10100000"],
+        [10, "11001100"]
+      ]
+    }
+  ],
+  "max_time": 100
+}
+\end{verbatim}
+\end{english}
+
+\section{تفاصيل الحقول}
+\begin{itemize}
+    \item \texttt{signals}: مصفوفة من كائنات الإشارات.
+    \item \texttt{name}: اسم الإشارة كما يظهر في \textenglish{VCD}.
+    \item \texttt{width}: عرض الإشارة بالبتات. القيمة 1 تعني إشارة رقمية مفردة.
+    \item \texttt{values}: مصفوفة من الأزواج \texttt{[time, value]} حيث \texttt{time} هو زمن التغيير (عدد صحيح بوحدة المحاكاة)، و\texttt{value} هو القيمة كنص (للإشارات 1-bit تكون "0" أو "1"، وللمتعددة تكون سلسلة ثنائية مثل "1010").
+    \item \texttt{max\_time}: أقصى زمن للمحاكاة (يُستخدم لرسم المحور الزمني).
+\end{itemize}
+
+\section{ملاحظات}
+\begin{itemize}
+    \item يجب أن تكون مصفوفة القيم مرتبة تصاعديًا حسب الزمن.
+    \item قد تحتوي القيم على رموز خاصة مثل \texttt{x} (غير معروف) و \texttt{z} (عالية المقاومة) خاصة للإشارات 1-bit، ويجب على العارض التعامل معها.
+    \item الإشارات المتعددة البت قد يتم تفكيكها من قبل الخادم إلى إشارات 1-bit إضافية (مثل \texttt{data[0]}, \texttt{data[1]}) إذا كانت هناك حاجة لعرضها كموجات مفردة.
+\end{itemize}
+
+% ============ 3. المخرجات ============
+\chapter{المخرجات}
+
+\section{واجهة العرض}
+المخرج الرئيسي هو عرض بصري داخل متصفح الويب يتكون من:
+\begin{itemize}
+    \item منطقة عرض أفقية قابلة للتمرير.
+    \item صفوف أفقية، كل صف يمثل إشارة واحدة.
+    \item عمود جانبي يعرض اسم الإشارة (ثابت عند التمرير الأفقي).
+    \item محور زمني أسفل الموجات.
+\end{itemize}
+
+\section{عناصر العرض لكل إشارة}
+\begin{itemize}
+    \item \textbf{الإشارات 1-bit:} يتم رسمها كخط متعرج (موجة مربعة) بين مستويين: مستوى مرتفع (1) ومستوى منخفض (0).
+    \item \textbf{الإشارات المتعددة البت:} يتم عرضها كقيمة نصية (مثل \texttt{1010}) موضوعة في منتصف الجزء الزمني الذي تكون فيه القيمة ثابتة. يمكن استخدام خلفية رمادية فاتحة مع حدود.
+\end{itemize}
+
+\section{التفاعل الأولي (خارج نطاق الإصدار الأول)}
+\begin{itemize}
+    \item التمرير الأفقي والرأسي.
+    \item تكبير/تصغير المحور الزمني.
+    \item تلميح قيمة عند مرور المؤشر.
+\end{itemize}
+هذه الميزات اختيارية للمرحلة الأولى، لكن يجب أن تكون البنية قابلة لإضافتها لاحقًا.
+
+% ============ 4. شكل الموجة ============
+\chapter{شكل الموجة المقترح}
+
+\section{التخطيط العام}
+\begin{center}
+\begin{tabular}{|p{0.25\textwidth}|p{0.7\textwidth}|}
+\hline
+\textbf{العنصر} & \textbf{الوصف} \\
+\hline
+اسم الإشارة & يظهر على يسار الصف (أو يمينه في الواجهة العربية) بخط واضح. \\
+\hline
+مسار الموجة & منطقة رسم تحتوي على الخط المتعرج أو القيم النصية. ارتفاع المسار 40 بكسل تقريبًا. \\
+\hline
+الخلفية & خلفية فاتحة (مثل \textenglish{\#f5f5f5}) مع حدود رفيعة. \\
+\hline
+الألوان & المستوى المرتفع (1) بلون أخضر فاتح، والمستوى المنخفض (0) بلون أحمر فاتح، والإشارات متعددة البت بلون رمادي. \\
+\hline
+المحور الزمني & أسفل الموجات، مع علامات زمنية كل 1/10 من المدة القصوى. \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{تفاصيل رسم الإشارة 1-bit}
+\begin{itemize}
+    \item يُرسم خط \textenglish{polyline} (متعدد النقاط) داخل مسار الإشارة.
+    \item عند التغيير من 0 إلى 1 أو العكس، يُرسم خط عمودي عند زمن التغيير، ثم خط أفقي إلى المستوى الجديد.
+    \item المستوى المرتفع يقع في الثلث العلوي من المسار، والمستوى المنخفض في الثلث السفلي.
+    \item يمكن إضافة قيمة نصية صغيرة أعلى كل مقطع مستقر إذا كانت المساحة كافية.
+\end{itemize}
+
+\section{تفاصيل عرض الإشارة متعددة البت}
+\begin{itemize}
+    \item يتم تقسيم المسار إلى مقاطع زمنية حسب نقاط التغيير.
+    \item كل مقطع يعرض القيمة النصية (مثل \texttt{0011}) في منتصفه.
+    \item إذا كان المقطع ضيقًا جدًا، يمكن إخفاء القيمة وإظهارها عند التمرير.
+\end{itemize}
+
+\section{مثال توضيحي}
+لنفترض إشارة ساعة \textenglish{clk} بقيم: (0,0), (5,1), (10,0) ومدة قصوى 20. سيظهر خط يبدأ منخفضًا، يرتفع عند الزمن 5، ينخفض عند 10، ويستمر منخفضًا حتى 20. سيظهر المستوى المرتفع كخط علوي أخضر، والمستوى المنخفض كخط سفلي أحمر.
+
+% ============ 5. المتطلبات غير الوظيفية ============
+\chapter{المتطلبات غير الوظيفية}
+
+\section{الأداء}
+\begin{itemize}
+    \item يجب أن يعرض العارض 50 إشارة و1000 نقطة تغيير في أقل من 2 ثانية.
+    \item يجب ألا يتجمد المتصفح عند التمرير خلال الموجات.
+\end{itemize}
+
+\section{التوافق}
+\begin{itemize}
+    \item يعمل على أحدث إصدارات \textenglish{Chrome, Firefox, Safari, Edge}.
+    \item يدعم الواجهة العربية \textenglish{RTL} و\textenglish{LTR} للمحتوى الإنجليزي.
+\end{itemize}
+
+\section{الصيانة}
+\begin{itemize}
+    \item الكود مقسم إلى دوال صغيرة قابلة للاختبار.
+    \item لا اعتماد على مكتبات خارجية ثقيلة (يمكن استخدام \textenglish{WaveDrom} كمرجع لكن التنفيذ مخصص).
+\end{itemize}
+
+% ============ 6. معايير القبول ============
+\chapter{معايير القبول}
+\begin{enumerate}
+    \item يعرض العارض جميع الإشارات من ملف \textenglish{VCD} دون فقدان.
+    \item يمكن تمييز المستوى المرتفع والمنخفض بوضوح للإشارات 1-bit.
+    \item تظهر القيم النصية للإشارات المتعددة البت في مواضعها الزمنية الصحيحة.
+    \item المحور الزمني يمتد من 0 إلى \texttt{max\_time} بشكل صحيح.
+    \item الأداء مقبول لعدد إشارات يصل إلى 50 إشارة.
+\end{enumerate}
+
+% ============ 7. خاتمة ============
+\chapter{خاتمة}
+يمثل هذا التصميم مرجعًا لتطوير عارض الموجات. يجب مراجعته مع المستخدمين النهائيين (الباحثين والطلاب) قبل التنفيذ للتأكد من تلبية توقعاتهم. بعد اعتماده، يمكن كتابة الكود بناءً على هذه المعايير.
+
+\end{document}
