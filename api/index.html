@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>وَصْل - محاكاة RTL</title>
+    <style>
+        body {
+            font-family: "Tajawal", "Cairo", "Amiri", sans-serif;
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 1rem;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1 {
+            color: #006699;
+            text-align: center;
+        }
+        form {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .file-input {
+            margin-bottom: 1.2rem;
+        }
+        label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 0.3rem;
+        }
+        input[type="file"] {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #006699;
+            color: white;
+            padding: 0.7rem 1.5rem;
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #004466;
+        }
+        #results {
+            margin-top: 2rem;
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            white-space: pre-wrap;
+            font-family: monospace;
+            direction: ltr;
+            text-align: left;
+        }
+        .error {
+            color: #c00;
+        }
+    </style>
+</head>
+<body>
+    <h1>منصة وَصْل</h1>
+    <p style="text-align:center;">نموذج أولي: رفع ملف Verilog وتشغيل المحاكاة</p>
+
+    <form id="simForm">
+        <div class="file-input">
+            <label for="designFile">ملف التصميم (Verilog):</label>
+            <input type="file" id="designFile" accept=".v,.sv,.vh" required>
+        </div>
+        <div class="file-input">
+            <label for="tbFile">ملف الاختبار (Testbench):</label>
+            <input type="file" id="tbFile" accept=".v,.sv,.vh" required>
+        </div>
+        <button type="submit">تشغيل المحاكاة</button>
+    </form>
+
+    <h2>النتائج</h2>
+    <div id="results">لم تبدأ المحاكاة بعد.</div>
+
+    <script>
+        document.getElementById('simForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const designFile = document.getElementById('designFile').files[0];
+            const tbFile = document.getElementById('tbFile').files[0];
+            if (!designFile || !tbFile) {
+                alert('الرجاء اختيار الملفين');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('design', designFile);
+            formData.append('testbench', tbFile);
+
+            const resultDiv = document.getElementById('results');
+            resultDiv.textContent = 'جارٍ التنفيذ...';
+            resultDiv.classList.remove('error');
+
+            try {
+                const response = await fetch('/simulate', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.detail || 'حدث خطأ');
+                }
+                let output = '';
+                if (data.stdout) {
+                    output += '=== STDOUT ===\n' + data.stdout + '\n';
+                }
+                if (data.stderr) {
+                    output += '=== STDERR ===\n' + data.stderr + '\n';
+                }
+                if (data.vcd_size) {
+                    output += `\nتم إنشاء ملف موجات VCD بحجم ${data.vcd_size} بايت.`;
+                }
+                resultDiv.textContent = output || 'لا توجد نتائج.';
+            } catch (err) {
+                resultDiv.textContent = 'فشلت المحاكاة: ' + err.message;
+                resultDiv.classList.add('error');
+            }
+        });
+    </script>
+</body>
+</html>

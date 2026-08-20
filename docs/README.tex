@@ -1,0 +1,174 @@
+% !TeX program = XeLaTeX
+\documentclass[12pt,a4paper]{article}
+
+% ==== الحزم ====
+\usepackage{fontspec}
+
+\usepackage{xcolor}
+\definecolor{mainblue}{RGB}{0,102,153}
+
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=mainblue,
+  urlcolor=mainblue,
+  citecolor=mainblue
+}
+
+\usepackage{enumitem}
+\setlist[itemize]{label=--, leftmargin=*}
+\setlist[enumerate]{label=\arabic*., leftmargin=*}
+
+\usepackage{titlesec}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{mainblue}}
+  {\thesection}{1em}{}
+
+% ==== اللغة والخطوط ====
+\usepackage{polyglossia}
+\setmainlanguage{arabic}
+\setotherlanguage{english}
+
+\setmainfont{Amiri}[
+  Script=Arabic,
+  Scale=1.1
+]
+\newfontfamily\arabicfont[Script=Arabic]{Amiri}
+\newfontfamily\englishfont{Latin Modern Roman}
+\newfontfamily\arabicfonttt[Script=Arabic]{Amiri}
+\setmonofont{Latin Modern Mono}
+
+% ==== بداية المستند ====
+\begin{document}
+
+\begin{center}
+{\Huge\bfseries\color{mainblue} وَصْل\par}
+\vspace{0.3cm}
+{\Large منصة المحاكاة عن بُعد لتصميم المعالجات\par}
+\vspace{0.2cm}
+{\large \textenglish{(Remote RTL Simulation Platform)}\par}
+\vspace{0.5cm}
+{\large الإصدار 0.1.0\par}
+\end{center}
+
+\vspace{1cm}
+
+\section{نبذة عن المشروع}
+\textbf{وَصْل} منصة ويب عربية تتيح للباحثين والطلاب في الجامعات كتابة ومحاكاة أكواد وصف العتاد (\textenglish{Verilog, VHDL}) عن بُعد عبر المتصفح، دون الحاجة إلى تثبيت أدوات محلية.
+
+\section{بنية المجلدات}
+\begin{english}
+\begin{verbatim}
+wasl/
+├── api/
+│   ├── app.py
+│   └── index.html
+├── sim/
+│   ├── Dockerfile
+│   ├── run_sim.py
+│   └── src/
+└── docs/
+    ├── README.tex
+    └── requirements.tex
+\end{verbatim}
+\end{english}
+
+\section{المكونات الحالية}
+\begin{itemize}
+    \item \texttt{api/} – خادم \textenglish{FastAPI} (\texttt{app.py}) وواجهة المستخدم (\texttt{index.html}).
+    \item \texttt{sim/} – يحتوي على:
+    \begin{itemize}
+        \item \texttt{Dockerfile} – صورة \textenglish{Docker} تحتوي على أدوات المحاكاة (\textenglish{Icarus Verilog}).
+        \item \texttt{run\_sim.py} – سكربت لتشغيل المحاكاة مباشرة خارج الخادم.
+        \item \texttt{src/} – ملفات التصميم والاختبار (\textenglish{Verilog}).
+    \end{itemize}
+    \item \texttt{docs/} – وثائق المشروع بصيغة \textenglish{LaTeX} (متطلبات النظام، هذا الملف).
+\end{itemize}
+
+\section{التشغيل السريع}
+
+\subsection{بناء صورة Docker}
+\begin{enumerate}
+    \item انتقل إلى مجلد \texttt{sim}:
+\end{enumerate}
+\begin{english}
+\begin{verbatim}
+cd sim
+\end{verbatim}
+\end{english}
+\begin{enumerate}
+    \item ابنِ الصورة:
+\end{enumerate}
+\begin{english}
+\begin{verbatim}
+docker build -t wasl-sim .
+\end{verbatim}
+\end{english}
+
+\subsection{تشغيل الخادم}
+\begin{enumerate}
+    \item انتقل إلى مجلد \texttt{api}:
+\end{enumerate}
+\begin{english}
+\begin{verbatim}
+cd api
+\end{verbatim}
+\end{english}
+\begin{enumerate}
+    \item أنشئ بيئة افتراضية وفعّلها:
+\end{enumerate}
+\begin{english}
+\begin{verbatim}
+python3 -m venv venv
+source venv/bin/activate
+\end{verbatim}
+\end{english}
+\begin{enumerate}
+    \item ثبّت الحزم المطلوبة:
+\end{enumerate}
+\begin{english}
+\begin{verbatim}
+pip install fastapi uvicorn python-multipart
+\end{verbatim}
+\end{english}
+\begin{enumerate}
+    \item شغّل الخادم:
+\end{enumerate}
+\begin{english}
+\begin{verbatim}
+uvicorn app:app --reload --port 8000
+\end{verbatim}
+\end{english}
+\begin{enumerate}
+    \item افتح المتصفح على \texttt{http://127.0.0.1:8000}.
+\end{enumerate}
+
+\subsection{اختبار المحاكاة مباشرة (بدون واجهة)}
+\begin{enumerate}
+    \item ضع ملفات التصميم والاختبار داخل \texttt{sim/src/}.
+    \item من مجلد \texttt{sim}، شغّل:
+\end{enumerate}
+\begin{english}
+\begin{verbatim}
+python3 run_sim.py
+\end{verbatim}
+\end{english}
+
+\section{الوضع الحالي}
+النموذج الأولي يدعم رفع ملفي التصميم و\textenglish{testbench} عبر الواجهة وتنفيذ المحاكاة وعرض الناتج النصي. كما يمكن تشغيل المحاكاة مباشرة عبر \texttt{run\_sim.py}. لا يزال المشروع في مرحلة مبكرة.
+
+\section{خارطة الطريق}
+\begin{itemize}
+    \item إضافة محرر أكواد داخل المتصفح.
+    \item إدارة مشاريع ومستخدمين.
+    \item عرض الموجات بيانيًا.
+    \item دعم \textenglish{VHDL} والتحقق من صحة التصميم.
+\end{itemize}
+
+\section{الرخصة}
+غير محددة بعد.
+
+\end{document}
