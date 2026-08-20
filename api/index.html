@@ -305,7 +305,6 @@
             min-width: 600px;
         }
 
-        /* Modal للمصادقة */
         .modal {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -362,7 +361,6 @@
         <div id="authButtons"></div>
     </header>
 
-    <!-- نافذة المصادقة -->
     <div id="authModal" class="modal" style="display:none;">
         <div class="modal-content">
             <span class="modal-close" onclick="hideAuthModal()">&times;</span>
@@ -399,7 +397,7 @@
         <main class="editor-pane">
             <div class="editor-tabs" id="editorTabs"></div>
             <div class="editor-area">
-                <textarea id="codeEditor" placeholder="اكتب كود Verilog هنا..." spellcheck="false"></textarea>
+                <textarea id="codeEditor" placeholder="اكتب كود Verilog أو VHDL هنا..." spellcheck="false"></textarea>
             </div>
 
             <div class="splitter-horizontal" id="bottomSplitter"></div>
@@ -425,14 +423,13 @@
         let currentUser = null;
         let currentProjectId = null;
         let projects = [];
-        let files = [];  // ملفات المشروع الحالي
+        let files = [];
         let activeFileId = null;
         let currentFileId = null;
-        let authMode = 'login'; // 'login' or 'signup'
+        let authMode = 'login';
 
         const API_BASE = '/api';
 
-        // عناصر DOM
         const authButtons = document.getElementById('authButtons');
         const authModal = document.getElementById('authModal');
         const authModalTitle = document.getElementById('authModalTitle');
@@ -601,7 +598,7 @@
 
         async function saveCurrentProject() {
             if (!currentProjectId) { alert('لا يوجد مشروع مفتوح'); return; }
-            saveCurrentFile(); // لضمان حفظ الملف الحالي في المصفوفة
+            saveCurrentFile();
             try {
                 const res = await fetch(`${API_BASE}/projects/${currentProjectId}/files`, {
                     method: 'PUT',
@@ -619,7 +616,7 @@
             }
         }
 
-        // ===== دوال الملفات (مستندة إلى المصادر السابقة) =====
+        // ===== دوال الملفات =====
         function renderFileList() {
             fileListEl.innerHTML = '';
             files.forEach(file => {
@@ -682,10 +679,12 @@
         }
 
         function addFile() {
-            const name = prompt('اسم الملف (مثال: module.v):');
+            const name = prompt('اسم الملف (مثال: module.v, module.vhd):');
             if (!name) return;
-            if (!name.endsWith('.v') && !name.endsWith('.sv') && !name.endsWith('.vh')) {
-                alert('يجب أن يكون الامتداد .v أو .sv أو .vh');
+            const allowedExtensions = ['.v', '.sv', '.vh', '.vhd', '.vhdl'];
+            const ext = name.slice(name.lastIndexOf('.')).toLowerCase();
+            if (!allowedExtensions.includes(ext)) {
+                alert('يجب أن يكون الامتداد .v أو .sv أو .vh أو .vhd أو .vhdl');
                 return;
             }
             const newFile = { id: generateId(), name, content: '' };
@@ -699,7 +698,7 @@
             return 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
         }
 
-        // ===== دوال المحاكاة والموجات (كما في النسخة السابقة) =====
+        // ===== دوال المحاكاة والموجات =====
         async function runSimulation() {
             saveCurrentFile();
             resultsEl.textContent = 'جارٍ التشغيل...';
@@ -940,7 +939,6 @@
             initBottomSplitter();
             initResultsWaveSplitter();
 
-            // حفظ تلقائي عند الكتابة
             let saveTimer;
             codeEditorEl.addEventListener('input', () => {
                 clearTimeout(saveTimer);
@@ -949,7 +947,6 @@
             window.addEventListener('beforeunload', saveCurrentFile);
         }
 
-        // ربط دوال عامة للنوافذ
         window.showAuthModal = showAuthModal;
         window.hideAuthModal = hideAuthModal;
         window.submitAuth = submitAuth;

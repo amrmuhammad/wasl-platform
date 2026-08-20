@@ -26,48 +26,41 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 # ===== إعداد كلمات المرور والتوكن =====
-SECRET_KEY = "wasl-secret-key-change-in-production"  # غيّرها في الإنتاج
+SECRET_KEY = "wasl-secret-key-change-in-production"
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60  # 24 ساعة
+ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60
 
 # ===== نماذج قاعدة البيانات =====
 class User(Base):
     __tablename__ = "users"
-
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     name = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
-
     projects = relationship("Project", back_populates="owner")
 
 class Project(Base):
     __tablename__ = "projects"
-
     id = Column(Integer, primary_key=True, index=True)
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
-    visibility = Column(String, default="private")  # private, shared, public
+    visibility = Column(String, default="private")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
     owner = relationship("User", back_populates="projects")
     files = relationship("FileModel", back_populates="project", cascade="all, delete-orphan")
 
 class FileModel(Base):
     __tablename__ = "files"
-
     id = Column(Integer, primary_key=True, index=True)
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     name = Column(String, nullable=False)
     content = Column(Text, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
     project = relationship("Project", back_populates="files")
 
-# إنشاء الجداول
 Base.metadata.create_all(bind=engine)
 
 # ===== دوال مساعدة =====
@@ -79,7 +72,6 @@ def get_db():
         db.close()
 
 def hash_password(password: str) -> str:
-    # bcrypt يتعامل مع 72 بايت فقط، لذا نقوم بالقص إذا لزم
     password_bytes = password.encode('utf-8')[:72]
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(password_bytes, salt)
@@ -227,7 +219,38 @@ def parse_vcd(vcd_path: Path) -> dict:
     return {'signals': signal_list, 'max_time': max_time}
 
 def run_docker_simulation(design_dir: Path, design_files: List[str], top_module: str):
-    compile_cmd = "iverilog -o sim " + " ".join(design_files) + " && vvp sim"
+    # تحديد نوع الملفات لاختيار المحاكي المناسب
+    vhdl_extensions = {".vhd", ".vhdl"}
+    is_vhdl = any(Path(f).suffix.lower() in vhdl_extensions for f in design_files)
+
+    if is_vhdl:
+        # اكتشاف الوحدة العليا تلقائيًا إذا كانت top_module فارغة أو "testbench"
+        if top_module in (None, "", "testbench"):
+            tb_file = None
+            for f in design_files:
+                stem = Path(f).stem.lower()
+                if "_tb" in stem or stem.endswith("tb"):
+                    tb_file = f
+                    break
+            if tb_file:
+                top_module = Path(tb_file).stem
+            else:
+                top_module = Path(design_files[0]).stem
+
+        # أوامر GHDL
+        analyze_cmd_parts = []
+        for f in design_files:
+            analyze_cmd_parts.append(f"ghdl -a {f}")
+        analyze_cmd = " && ".join(analyze_cmd_parts)
+
+        elaborate_cmd = f"ghdl -e {top_module}"
+        run_cmd = f"ghdl -r {top_module} --vcd=dump.vcd --stop-time=1us"
+
+        compile_cmd = f"{analyze_cmd} && {elaborate_cmd} && {run_cmd}"
+    else:
+        # Verilog
+        compile_cmd = f"iverilog -o sim " + " ".join(design_files) + " && vvp sim"
+
     docker_cmd = [
         "docker", "run", "--rm",
         "-v", f"{design_dir}:/workdir",
@@ -235,6 +258,7 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
         DOCKER_IMAGE,
         "sh", "-c", compile_cmd
     ]
+
     try:
         result = subprocess.run(docker_cmd, capture_output=True, text=True, timeout=60, check=False)
         stdout = result.stdout
@@ -253,7 +277,7 @@ async def simulate(request: SimulateRequest):
     if not request.files:
         raise HTTPException(status_code=400, detail="يجب إرسال ملف واحد على الأقل")
 
-    allowed_extensions = {".v", ".sv", ".vh"}
+    allowed_extensions = {".v", ".sv", ".vh", ".vhd", ".vhdl"}
     for f in request.files:
         ext = Path(f.name).suffix.lower()
         if ext not in allowed_extensions:
@@ -376,10 +400,8 @@ async def save_project_files(project_id: int, data: FileListUpdate, current_user
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
-    # حذف الملفات القديمة
     for f in project.files:
         db.delete(f)
-    # إضافة الملفات الجديدة
     for file_data in data.files:
         name = file_data.get("name")
         content = file_data.get("content", "")
