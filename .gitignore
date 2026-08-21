@@ -29,3 +29,7 @@ docs/*.toc
 Thumbs.db
 .vscode/
 .idea/
+
+# قاعدة البيانات المحلية
+*.db
+*.sqlite3
