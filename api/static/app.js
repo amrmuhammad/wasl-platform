@@ -1,14 +1,13 @@
 // ===== متغيرات عامة =====
 let authToken = localStorage.getItem('wasl_token') || null;
 let currentUser = null;
-let currentProjectId = null;
-let projects = [];
-let files = [];
-let activeFileId = null;
-let currentFileId = null;
+let projects = [];                     // قائمة مشاريع المستخدم
+let openProjects = {};                 // المشاريع المفتوحة: projectId -> { id, name, files, openTabIds, activeFileId }
+let currentProjectId = null;           // المشروع النشط حاليًا
 let authMode = 'login';
 let editor = null;
 let monacoLoaded = false;
+let currentCodePath = '';              // المسار الحالي داخل لوحة Code
 
 const API_BASE = '/api';
 
@@ -24,17 +23,38 @@ const toggleAuthLink = document.getElementById('toggleAuthLink');
 const projectSection = document.getElementById('projectSection');
 const fileSection = document.getElementById('fileSection');
 const projectListEl = document.getElementById('projectList');
-const fileListEl = document.getElementById('fileList');
-const codeEditorEl = document.getElementById('monacoEditor');
+const fileTreeEl = document.getElementById('fileTree');
 const resultsEl = document.getElementById('results');
 const statusMessageEl = document.getElementById('statusMessage');
 const addFileBtn = document.getElementById('addFileBtn');
+const addFolderBtn = document.getElementById('addFolderBtn');
 const runBtn = document.getElementById('runBtn');
 const saveProjectBtn = document.getElementById('saveProjectBtn');
 const newProjectBtn = document.getElementById('newProjectBtn');
 const currentProjectNameEl = document.getElementById('currentProjectName');
 const waveformContainer = document.getElementById('waveformContainer');
 const waveformDiv = document.getElementById('waveform');
+const projectsTabBtn = document.getElementById('projectsTabBtn');
+const filesTabBtn = document.getElementById('filesTabBtn');
+const breadcrumbUser = document.getElementById('breadcrumbUser');
+const breadcrumbProject = document.getElementById('breadcrumbProject');
+const breadcrumbPath = document.getElementById('breadcrumbPath');
+const breadcrumbFile = document.getElementById('breadcrumbFile');
+const breadcrumbPathSep = document.getElementById('breadcrumbPathSep');
+const breadcrumbFileSep = document.getElementById('breadcrumbFileSep');
+const repoUserEl = document.getElementById('repoUser');
+const repoProjectEl = document.getElementById('repoProject');
+const codeTabBtn = document.getElementById('codeTabBtn');
+const codePanel = document.getElementById('codePanel');
+const codeBreadcrumb = document.getElementById('codeBreadcrumb');
+const codeFileList = document.getElementById('codeFileList');
+const editorContainer = document.getElementById('editorContainer');
+const backToCodeBtn = document.getElementById('backToCodeBtn');
+const addFileBtnRepo = document.getElementById('addFileBtnRepo');
+const addFolderBtnRepo = document.getElementById('addFolderBtnRepo');
+const projectModal = document.getElementById('projectModal');
+const projectNameInput = document.getElementById('projectName');
+const templateSelect = document.getElementById('templateSelect');
 
 // ===== دوال المصادقة =====
 function isLoggedIn() { return authToken !== null; }
@@ -95,12 +115,57 @@ function logout() {
     currentUser = null;
     localStorage.removeItem('wasl_token');
     projects = [];
-    files = [];
+    openProjects = {};
     currentProjectId = null;
     updateUI();
 }
 
-// ===== دوال المشاريع =====
+// ===== دوال المشاريع والقوالب =====
+async function openProjectModal() {
+    try {
+        const res = await fetch(`${API_BASE}/templates`, {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        if (res.ok) {
+            const templates = await res.json();
+            templateSelect.innerHTML = '<option value="">بدون قالب</option>';
+            templates.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name;
+                templateSelect.appendChild(opt);
+            });
+        }
+    } catch (err) {
+        console.error('فشل تحميل القوالب:', err);
+    }
+    projectNameInput.value = '';
+    projectModal.style.display = 'flex';
+}
+
+function closeProjectModal() { projectModal.style.display = 'none'; }
+
+async function submitProject() {
+    const name = projectNameInput.value.trim();
+    const templateId = templateSelect.value;
+    if (!name) { alert('الرجاء إدخال اسم المشروع'); return; }
+
+    try {
+        const res = await fetch(`${API_BASE}/projects`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+            body: JSON.stringify({ name, template_id: templateId || null })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'فشل الإنشاء');
+        closeProjectModal();
+        await fetchProjects();
+        openProject(data.id);
+    } catch (err) {
+        alert('خطأ: ' + err.message);
+    }
+}
+
 async function fetchProjects() {
     if (!isLoggedIn()) return;
     try {
@@ -118,41 +183,33 @@ async function fetchProjects() {
     }
 }
 
-function renderProjectList() {
-    projectListEl.innerHTML = '';
-    projects.forEach(p => {
-        const li = document.createElement('li');
-        li.textContent = p.name;
-        li.addEventListener('click', () => openProject(p.id));
-        projectListEl.appendChild(li);
-    });
-}
-
+// ===== إدارة المشاريع المفتوحة =====
 async function openProject(projectId) {
+    if (openProjects[projectId]) {
+        switchProject(projectId);
+        return;
+    }
+
     try {
         const res = await fetch(`${API_BASE}/projects/${projectId}`, {
             headers: { 'Authorization': `Bearer ${authToken}` }
         });
         if (res.ok) {
             const project = await res.json();
-            currentProjectId = project.id;
-            currentProjectNameEl.textContent = project.name;
-            files = project.files.map(f => ({ id: generateId(), name: f.name, content: f.content }));
-            if (files.length > 0) {
-                currentFileId = files[0].id;
-                activeFileId = currentFileId;
-                if (editor) {
-                    editor.setValue(files[0].content);
-                    setEditorLanguage(files[0].name);
-                }
-            } else {
-                currentFileId = null;
-                activeFileId = null;
-                if (editor) editor.setValue('');
-            }
-            fileSection.style.display = 'flex';
-            renderFileList();
-            renderTabs();
+            const files = project.files.map(f => ({ id: generateId(), name: f.name, path: f.path || '', content: f.content }));
+            const openTabIds = files.length > 0 ? [files[0].id] : [];
+            const activeFileId = openTabIds[0] || null;
+
+            openProjects[projectId] = {
+                id: project.id,
+                name: project.name,
+                files,
+                openTabIds,
+                activeFileId
+            };
+
+            switchProject(projectId);
+            renderProjectList();
         } else {
             throw new Error('فشل تحميل المشروع');
         }
@@ -161,35 +218,115 @@ async function openProject(projectId) {
     }
 }
 
-async function createNewProject(name) {
+function switchProject(projectId) {
+    if (currentProjectId && openProjects[currentProjectId]) {
+        saveCurrentFile();
+    }
+
+    currentProjectId = projectId;
+    const project = openProjects[projectId];
+    currentProjectNameEl.textContent = project.name;
+    repoUserEl.textContent = currentUser?.name || currentUser?.email || 'مستخدم';
+    repoProjectEl.textContent = project.name;
+
+    showSidebarTab('files');
+    renderFileTree();
+    renderTabs();
+
+    // إظهار لوحة Code وإخفاء المحرر
+    codePanel.style.display = 'flex';
+    editorContainer.style.display = 'none';
+    currentCodePath = '';
+    renderCodePanel();
+
+    updateBreadcrumb();
+}
+
+function closeProjectTab(projectId) {
+    if (!openProjects[projectId]) return;
+    if (currentProjectId === projectId) {
+        saveCurrentFile();
+    }
+
+    delete openProjects[projectId];
+
+    if (currentProjectId === projectId) {
+        const remainingIds = Object.keys(openProjects);
+        if (remainingIds.length > 0) {
+            switchProject(parseInt(remainingIds[0]));
+        } else {
+            currentProjectId = null;
+            showSidebarTab('projects');
+            fileSection.style.display = 'none';
+            projectSection.style.display = 'flex';
+            codePanel.style.display = 'none';
+            editorContainer.style.display = 'none';
+            repoUserEl.textContent = 'مستخدم';
+            repoProjectEl.textContent = 'مشروع';
+            if (editor) editor.setValue('');
+            renderFileTree();
+            renderTabs();
+            updateBreadcrumb();
+        }
+    } else {
+        renderFileTree();
+    }
+    renderProjectList();
+}
+
+// ===== عرض المشاريع في القائمة الجانبية =====
+function renderProjectList() {
+    projectListEl.innerHTML = '';
+    projects.forEach(p => {
+        const li = document.createElement('li');
+        li.className = 'project-item' + (openProjects[p.id] ? ' open' : '');
+        li.innerHTML = `
+            <span class="project-name">${p.name}</span>
+            <button class="project-delete-btn" data-id="${p.id}" title="حذف المشروع">×</button>
+        `;
+        li.querySelector('.project-name').addEventListener('click', () => openProject(p.id));
+        li.querySelector('.project-delete-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteProject(p.id);
+        });
+        projectListEl.appendChild(li);
+    });
+}
+
+// ===== حذف مشروع =====
+async function deleteProject(projectId) {
+    if (!confirm('هل أنت متأكد من حذف هذا المشروع؟ لا يمكن التراجع.')) return;
     try {
-        const res = await fetch(`${API_BASE}/projects`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
-            body: JSON.stringify({ name })
+        const res = await fetch(`${API_BASE}/projects/${projectId}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${authToken}` }
         });
         if (res.ok) {
-            const project = await res.json();
-            projects.push(project);
-            renderProjectList();
-            openProject(project.id);
+            if (openProjects[projectId]) {
+                closeProjectTab(projectId);
+            }
+            await fetchProjects();
         } else {
             const data = await res.json();
-            throw new Error(data.detail || 'فشل الإنشاء');
+            throw new Error(data.detail || 'فشل الحذف');
         }
     } catch (err) {
         alert('خطأ: ' + err.message);
     }
 }
 
+// ===== حفظ المشروع الحالي =====
 async function saveCurrentProject() {
-    if (!currentProjectId) { alert('لا يوجد مشروع مفتوح'); return; }
+    if (!currentProjectId || !openProjects[currentProjectId]) { alert('لا يوجد مشروع مفتوح'); return; }
     saveCurrentFile();
+    const project = openProjects[currentProjectId];
     try {
-        const res = await fetch(`${API_BASE}/projects/${currentProjectId}/files`, {
+        const res = await fetch(`${API_BASE}/projects/${project.id}/files`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
-            body: JSON.stringify({ files: files.map(f => ({ name: f.name, content: f.content })) })
+            body: JSON.stringify({
+                files: project.files.map(f => ({ name: f.name, path: f.path, content: f.content }))
+            })
         });
         if (res.ok) {
             alert('تم الحفظ بنجاح');
@@ -202,75 +339,266 @@ async function saveCurrentProject() {
     }
 }
 
-// ===== دوال الملفات =====
-function renderFileList() {
-    fileListEl.innerHTML = '';
-    files.forEach(file => {
-        const li = document.createElement('li');
-        li.className = 'file-item' + (file.id === currentFileId ? ' active' : '');
-        li.innerHTML = `<span>${file.name}</span><button class="delete-btn" data-id="${file.id}" title="حذف">×</button>`;
-        li.addEventListener('click', (e) => {
-            if (e.target.classList.contains('delete-btn')) return;
-            setCurrentFile(file.id);
+// ===== دوال تبويبات الشريط الجانبي =====
+function showSidebarTab(tab) {
+    if (tab === 'projects') {
+        projectsTabBtn.classList.add('active');
+        filesTabBtn.classList.remove('active');
+        projectSection.style.display = 'flex';
+        fileSection.style.display = 'none';
+    } else if (tab === 'files') {
+        filesTabBtn.classList.add('active');
+        projectsTabBtn.classList.remove('active');
+        fileSection.style.display = 'flex';
+        projectSection.style.display = 'none';
+    }
+}
+
+// ===== لوحة Code (مستعرض الملفات المركزي) =====
+function renderCodePanel() {
+    const project = openProjects[currentProjectId];
+    if (!project) return;
+    codeBreadcrumb.innerHTML = '';
+    codeFileList.innerHTML = '';
+
+    // Breadcrumb
+    const bc = document.createElement('div');
+    bc.className = 'breadcrumb';
+    bc.innerHTML = `<span class="breadcrumb-item" onclick="codeNavigate('')">الجذر</span>`;
+    if (currentCodePath) {
+        const parts = currentCodePath.split('/');
+        let acc = '';
+        parts.forEach(part => {
+            acc += (acc ? '/' : '') + part;
+            bc.innerHTML += `<span class="breadcrumb-sep">/</span><span class="breadcrumb-item" onclick="codeNavigate('${acc}')">${part}</span>`;
         });
-        li.querySelector('.delete-btn').addEventListener('click', () => deleteFile(file.id));
-        fileListEl.appendChild(li);
+    }
+    codeBreadcrumb.appendChild(bc);
+
+    const folders = new Set();
+    const files = [];
+
+    project.files.forEach(file => {
+        if (file.name === '.folder') return;
+        const fullPath = file.path ? `${file.path}/${file.name}` : file.name;
+
+        if (fullPath === currentCodePath) {
+            files.push(file);
+        } else if (fullPath.startsWith(currentCodePath ? currentCodePath + '/' : '')) {
+            const remainder = currentCodePath ? fullPath.substring(currentCodePath.length + 1) : fullPath;
+            const slashIndex = remainder.indexOf('/');
+            if (slashIndex !== -1) {
+                const folder = remainder.substring(0, slashIndex);
+                folders.add(folder);
+            } else {
+                files.push(file);
+            }
+        }
+    });
+
+    folders.forEach(folder => {
+        const item = document.createElement('div');
+        item.className = 'file-explorer-item folder';
+        item.innerHTML = `<span class="file-explorer-icon">📁</span><span class="file-explorer-name">${folder}</span>`;
+        item.addEventListener('click', () => codeNavigate(currentCodePath ? `${currentCodePath}/${folder}` : folder));
+        codeFileList.appendChild(item);
+    });
+
+    files.forEach(file => {
+        const item = document.createElement('div');
+        item.className = 'file-explorer-item file';
+        item.innerHTML = `<span class="file-explorer-icon">📄</span><span class="file-explorer-name">${file.name}</span>`;
+        item.addEventListener('click', () => openFileFromCode(file.id));
+        codeFileList.appendChild(item);
     });
 }
 
+function codeNavigate(path) {
+    currentCodePath = path;
+    renderCodePanel();
+}
+
+function openFileFromCode(fileId) {
+    openFileInTab(fileId);
+    codePanel.style.display = 'none';
+    editorContainer.style.display = 'flex';
+}
+
+function backToCode() {
+    saveCurrentFile();
+    editorContainer.style.display = 'none';
+    codePanel.style.display = 'flex';
+    renderCodePanel();
+}
+
+// ===== شجرة الملفات (الشريط الجانبي) =====
+function renderFileTree() {
+    if (!currentProjectId || !openProjects[currentProjectId]) { fileTreeEl.innerHTML = ''; return; }
+    const project = openProjects[currentProjectId];
+    fileTreeEl.innerHTML = '';
+
+    const tree = {};
+    project.files.forEach(file => {
+        const path = file.path || '';
+        if (!tree[path]) tree[path] = [];
+        tree[path].push(file);
+    });
+
+    const rootFiles = tree[''] || [];
+    rootFiles.forEach(file => renderFileItem(file));
+
+    Object.keys(tree).filter(p => p !== '').sort().forEach(path => {
+        renderFolder(path, tree[path]);
+    });
+}
+
+function renderFolder(path, files) {
+    const folderDiv = document.createElement('div');
+    folderDiv.className = 'folder';
+
+    const header = document.createElement('div');
+    header.className = 'folder-header';
+    header.innerHTML = `<span class="folder-toggle">📁</span><span>${path}</span>`;
+    header.addEventListener('click', () => {
+        const items = folderDiv.querySelector('.folder-items');
+        if (items.style.display === 'none') {
+            items.style.display = 'block';
+            header.querySelector('.folder-toggle').textContent = '📂';
+        } else {
+            items.style.display = 'none';
+            header.querySelector('.folder-toggle').textContent = '📁';
+        }
+    });
+    folderDiv.appendChild(header);
+
+    const itemsDiv = document.createElement('div');
+    itemsDiv.className = 'folder-items';
+    files.forEach(file => renderFileItem(file, itemsDiv));
+    folderDiv.appendChild(itemsDiv);
+
+    fileTreeEl.appendChild(folderDiv);
+}
+
+function renderFileItem(file, container) {
+    const item = document.createElement('div');
+    item.className = 'file-item' + (file.id === openProjects[currentProjectId].activeFileId ? ' active' : '');
+    item.innerHTML = `<span>${file.name}</span><button class="delete-btn" data-id="${file.id}">×</button>`;
+    item.addEventListener('click', () => openFileInTab(file.id));
+    item.querySelector('.delete-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteFile(file.id);
+    });
+    (container || fileTreeEl).appendChild(item);
+}
+
+// ===== تبويبات الملفات =====
 function renderTabs() {
     const tabsEl = document.getElementById('editorTabs');
+    if (!currentProjectId || !openProjects[currentProjectId]) { tabsEl.innerHTML = ''; return; }
+    const project = openProjects[currentProjectId];
     tabsEl.innerHTML = '';
-    files.forEach(file => {
+    project.openTabIds.forEach(fileId => {
+        const file = project.files.find(f => f.id === fileId);
+        if (!file) return;
         const tab = document.createElement('div');
-        tab.className = 'tab' + (file.id === currentFileId ? ' active' : '');
-        tab.textContent = file.name;
-        tab.addEventListener('click', () => setCurrentFile(file.id));
+        tab.className = 'tab' + (fileId === project.activeFileId ? ' active' : '');
+        tab.innerHTML = `<span>${file.name}</span><span class="tab-close" data-id="${file.id}">×</span>`;
+        tab.addEventListener('click', (e) => {
+            if (e.target.classList.contains('tab-close')) return;
+            setActiveFile(fileId);
+        });
+        tab.querySelector('.tab-close').addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeTab(fileId);
+        });
         tabsEl.appendChild(tab);
     });
 }
 
-function setCurrentFile(id) {
+function openFileInTab(fileId) {
+    if (!currentProjectId || !openProjects[currentProjectId]) return;
+    const project = openProjects[currentProjectId];
+    if (!project.openTabIds.includes(fileId)) {
+        project.openTabIds.push(fileId);
+    }
+    setActiveFile(fileId);
+}
+
+function setActiveFile(fileId) {
+    if (!currentProjectId || !openProjects[currentProjectId]) return;
     saveCurrentFile();
-    currentFileId = id;
-    activeFileId = id;
-    const file = files.find(f => f.id === id);
+    const project = openProjects[currentProjectId];
+    project.activeFileId = fileId;
+    const file = project.files.find(f => f.id === fileId);
     if (file) {
         if (editor) {
             editor.setValue(file.content);
             setEditorLanguage(file.name);
         }
-        renderFileList();
+        renderFileTree();
         renderTabs();
+        updateBreadcrumb();
+    }
+}
+
+function closeTab(fileId) {
+    if (!currentProjectId || !openProjects[currentProjectId]) return;
+    const project = openProjects[currentProjectId];
+    const index = project.openTabIds.indexOf(fileId);
+    if (index > -1) project.openTabIds.splice(index, 1);
+
+    if (project.activeFileId === fileId) {
+        if (project.openTabIds.length > 0) {
+            setActiveFile(project.openTabIds[0]);
+        } else {
+            project.activeFileId = null;
+            if (editor) editor.setValue('');
+            renderFileTree();
+            renderTabs();
+            updateBreadcrumb();
+        }
+    } else {
+        renderTabs();
+        renderFileTree();
     }
 }
 
 function saveCurrentFile() {
-    if (currentFileId === null || !editor) return;
-    const file = files.find(f => f.id === currentFileId);
+    if (!currentProjectId || !openProjects[currentProjectId] || !editor) return;
+    const project = openProjects[currentProjectId];
+    if (project.activeFileId === null) return;
+    const file = project.files.find(f => f.id === project.activeFileId);
     if (file) {
         file.content = editor.getValue();
     }
 }
 
 function deleteFile(id) {
-    if (files.length <= 1) { alert('لا يمكن حذف جميع الملفات'); return; }
-    if (id === currentFileId) {
-        files = files.filter(f => f.id !== id);
-        currentFileId = files[0].id;
-        activeFileId = currentFileId;
-        if (editor) {
-            editor.setValue(files[0].content);
-            setEditorLanguage(files[0].name);
+    if (!currentProjectId || !openProjects[currentProjectId]) return;
+    const project = openProjects[currentProjectId];
+    if (project.files.length <= 1) { alert('لا يمكن حذف جميع الملفات'); return; }
+    project.files = project.files.filter(f => f.id !== id);
+    project.openTabIds = project.openTabIds.filter(tabId => tabId !== id);
+    if (project.activeFileId === id) {
+        if (project.openTabIds.length > 0) {
+            setActiveFile(project.openTabIds[0]);
+        } else if (project.files.length > 0) {
+            const firstFile = project.files[0];
+            project.openTabIds = [firstFile.id];
+            setActiveFile(firstFile.id);
+        } else {
+            project.activeFileId = null;
+            if (editor) editor.setValue('');
         }
-    } else {
-        files = files.filter(f => f.id !== id);
     }
-    renderFileList();
+    renderFileTree();
     renderTabs();
+    updateBreadcrumb();
+    renderCodePanel();
 }
 
 function addFile() {
+    if (!currentProjectId || !openProjects[currentProjectId]) { alert('افتح مشروعًا أولاً'); return; }
     const name = prompt('اسم الملف (مثال: module.v, module.vhd):');
     if (!name) return;
     const allowedExtensions = ['.v', '.sv', '.vh', '.vhd', '.vhdl'];
@@ -279,20 +607,60 @@ function addFile() {
         alert('يجب أن يكون الامتداد .v أو .sv أو .vh أو .vhd أو .vhdl');
         return;
     }
-    const newFile = { id: generateId(), name, content: '' };
-    files.push(newFile);
-    renderFileList();
+    const path = prompt('المجلد (اختياري، مثل src/core):') || '';
+    const project = openProjects[currentProjectId];
+    const newFile = { id: generateId(), name, path, content: '' };
+    project.files.push(newFile);
+    openFileInTab(newFile.id);
+    renderFileTree();
     renderTabs();
-    setCurrentFile(newFile.id);
+    renderCodePanel();
+}
+
+function addFolder() {
+    if (!currentProjectId || !openProjects[currentProjectId]) { alert('افتح مشروعًا أولاً'); return; }
+    const path = prompt('اسم المجلد (مثل src/core):');
+    if (!path) return;
+    const project = openProjects[currentProjectId];
+    const folderFile = { id: generateId(), name: '.folder', path, content: '' };
+    project.files.push(folderFile);
+    renderFileTree();
+    renderCodePanel();
 }
 
 function generateId() {
     return 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
 }
 
+// ===== Breadcrumb =====
+function updateBreadcrumb() {
+    if (currentUser) breadcrumbUser.textContent = currentUser.name || currentUser.email || 'مستخدم';
+    else breadcrumbUser.textContent = 'مستخدم';
+
+    const project = openProjects[currentProjectId];
+    breadcrumbProject.textContent = project ? project.name : 'مشروع';
+
+    const activeFile = project?.files.find(f => f.id === project.activeFileId);
+    if (activeFile) {
+        breadcrumbPath.textContent = activeFile.path || '';
+        breadcrumbFile.textContent = activeFile.name;
+        breadcrumbPathSep.style.display = activeFile.path ? 'inline' : 'none';
+        breadcrumbFileSep.style.display = 'inline';
+        breadcrumbPath.style.display = activeFile.path ? 'inline' : 'none';
+        breadcrumbFile.style.display = 'inline';
+    } else {
+        breadcrumbPathSep.style.display = 'none';
+        breadcrumbFileSep.style.display = 'none';
+        breadcrumbPath.style.display = 'none';
+        breadcrumbFile.style.display = 'none';
+    }
+}
+
 // ===== دوال المحاكاة والموجات =====
 async function runSimulation() {
+    if (!currentProjectId || !openProjects[currentProjectId]) { alert('افتح مشروعًا أولاً'); return; }
     saveCurrentFile();
+    const project = openProjects[currentProjectId];
     resultsEl.textContent = 'جارٍ التشغيل...';
     resultsEl.classList.remove('error');
     statusMessageEl.textContent = '';
@@ -300,7 +668,7 @@ async function runSimulation() {
     waveformDiv.innerHTML = '';
 
     const requestData = {
-        files: files.map(f => ({ name: f.name, content: f.content }))
+        files: project.files.map(f => ({ name: f.name, content: f.content }))
     };
 
     try {
@@ -533,14 +901,18 @@ function initResultsWaveSplitter() {
 // ===== تحديث الواجهة العامة =====
 function updateUI() {
     if (isLoggedIn()) {
-        authButtons.innerHTML = `<span style="color:white;">مرحباً، ${currentUser?.name || currentUser?.email || ''}</span>
-            <button onclick="logout()">تسجيل خروج</button>`;
+        authButtons.innerHTML = `
+            <span style="color:white;">مرحباً، ${currentUser?.name || currentUser?.email || ''}</span>
+            <button onclick="logout()">تسجيل خروج</button>
+        `;
         projectSection.style.display = 'flex';
         fileSection.style.display = 'none';
         if (currentUser) fetchProjects();
     } else {
-        authButtons.innerHTML = `<button onclick="showAuthModal('login')">تسجيل دخول</button>
-            <button onclick="showAuthModal('signup')">إنشاء حساب</button>`;
+        authButtons.innerHTML = `
+            <button onclick="showAuthModal('login')">تسجيل دخول</button>
+            <button onclick="showAuthModal('signup')">إنشاء حساب</button>
+        `;
         projectSection.style.display = 'none';
         fileSection.style.display = 'none';
     }
@@ -565,23 +937,46 @@ async function init() {
             logout();
         }
     }
-    newProjectBtn.addEventListener('click', async () => {
-        const name = prompt('اسم المشروع:');
-        if (name) await createNewProject(name);
-    });
+
+    newProjectBtn.addEventListener('click', openProjectModal);
     saveProjectBtn.addEventListener('click', saveCurrentProject);
     addFileBtn.addEventListener('click', addFile);
+    addFolderBtn.addEventListener('click', addFolder);
+    addFileBtnRepo.addEventListener('click', addFile);
+    addFolderBtnRepo.addEventListener('click', addFolder);
     runBtn.addEventListener('click', runSimulation);
+    projectsTabBtn.addEventListener('click', () => showSidebarTab('projects'));
+    filesTabBtn.addEventListener('click', () => showSidebarTab('files'));
+    backToCodeBtn.addEventListener('click', backToCode);
+    codeTabBtn.addEventListener('click', backToCode);
+
+    repoUserEl.addEventListener('click', () => showSidebarTab('projects'));
 
     initVerticalSplitter();
     initBottomSplitter();
     initResultsWaveSplitter();
+
+    showSidebarTab('projects');
 }
+
+// دالة النقر على اسم المشروع (تستدعى من inline onclick)
+function showRepoCode() {
+    if (currentProjectId && openProjects[currentProjectId]) {
+        switchProject(currentProjectId);
+    }
+}
+window.showRepoCode = showRepoCode;
 
 window.showAuthModal = showAuthModal;
 window.hideAuthModal = hideAuthModal;
 window.submitAuth = submitAuth;
 window.toggleAuthMode = toggleAuthMode;
 window.logout = logout;
+window.openProjectModal = openProjectModal;
+window.closeProjectModal = closeProjectModal;
+window.submitProject = submitProject;
+window.backToCode = backToCode;
+window.codeNavigate = codeNavigate;
+window.openFileFromCode = openFileFromCode;
 
 init();

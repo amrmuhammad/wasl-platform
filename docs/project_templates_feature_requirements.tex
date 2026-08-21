@@ -1,0 +1,258 @@
+% !TeX program = XeLaTeX
+\documentclass[12pt,a4paper]{report}
+
+\usepackage{fontspec}
+\usepackage{xcolor}
+\definecolor{mainblue}{RGB}{0,102,153}
+
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=mainblue,
+  urlcolor=mainblue,
+  citecolor=mainblue
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist[itemize]{label=--, leftmargin=*}
+\setlist[enumerate]{label=\arabic*., leftmargin=*}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{mainblue}}
+  {\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{mainblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection}{1em}{}
+
+\usepackage{polyglossia}
+\setmainlanguage{arabic}
+\setotherlanguage{english}
+
+\setmainfont{Amiri}[Script=Arabic, Scale=1.1]
+\newfontfamily\arabicfont[Script=Arabic]{Amiri}
+\newfontfamily\englishfont{Latin Modern Roman}
+\newfontfamily\arabicfonttt[Script=Arabic]{Amiri}
+\setmonofont{Latin Modern Mono}
+
+\begin{document}
+
+% ============ صفحة العنوان ============
+\begin{titlepage}
+\centering
+{\Huge\bfseries\color{mainblue} وثيقة متطلبات ميزة قوالب المشاريع\par}
+\vspace{0.5cm}
+{\LARGE منصة وَصْل – المحاكاة عن بُعد لتصميم المعالجات\par}
+\vspace{1.5cm}
+{\Large الإصدار 1.0\par}
+\vspace{0.5cm}
+{\Large التاريخ: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large المالك: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large الحالة: مسودة للمراجعة\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============ 1. المقدمة ============
+\chapter{المقدمة}
+
+\section{الغرض}
+توفر هذه الوثيقة وصفًا تفصيليًا لمتطلبات ميزة \textenglish{Project Templates} (قوالب المشاريع) في منصة \textbf{وَصْل}. تهدف الميزة إلى تسريع بدء مشاريع التصميم من خلال توفير قوالب جاهزة تحتوي على ملفات أساسية وأكواد مبدئية.
+
+\section{الأهداف}
+\begin{itemize}
+    \item تمكين المستخدم من إنشاء مشروع جديد من قالب جاهز بدلاً من البدء من الصفر.
+    \item توفير قوالب تعليمية شائعة (مثل معالج مخصص، بوابة منطقية) لمساعدة الطلاب والباحثين.
+    \item تقليل الوقت المستغرق في إعداد هيكل المشروع وكتابة الوحدات الأولية.
+    \item ضمان توافق القوالب مع بيئة المحاكاة المدعومة (Verilog/VHDL).
+\end{itemize}
+
+\section{النطاق}
+تشمل هذه الوثيقة:
+\begin{itemize}
+    \item تعريف القوالب ومحتوياتها.
+    \item سلوك النظام عند إنشاء مشروع بقالب.
+    \item واجهات برمجة التطبيقات (\textenglish{API}) المتعلقة بالقوالب.
+    \item متطلبات الأمان والأداء.
+\end{itemize}
+لا تشمل الوثيقة تفاصيل تنفيذ واجهة المستخدم الكاملة أو قوالب إضافية مستقبلية.
+
+% ============ 2. المصطلحات ============
+\chapter{المصطلحات والتعريفات}
+\begin{center}
+\begin{tabular}{|p{0.25\textwidth}|p{0.65\textwidth}|}
+\hline
+\textbf{المصطلح} & \textbf{التعريف} \\
+\hline
+\textenglish{Template} & قالب مشروع: مجموعة ملفات جاهزة تُستخدم كنقطة بداية لمشروع جديد. \\
+\hline
+\textenglish{Template ID} & معرّف فريد للقالب (مثل \textenglish{custom\_cpu}). \\
+\hline
+\textenglish{Project} & مشروع المستخدم الذي يحتوي على ملفات التصميم والمحاكاة. \\
+\hline
+\textenglish{API} & واجهة برمجة التطبيقات. \\
+\hline
+\textenglish{Custom CPU} & قالب مخصص لمعالج أحادي الدورة. \\
+\hline
+\end{tabular}
+\end{center}
+
+% ============ 3. نظرة عامة ============
+\chapter{نظرة عامة على الميزة}
+
+\section{الفكرة الأساسية}
+عند إنشاء مشروع جديد، يمكن للمستخدم اختيار قالب من قائمة القوالب المتاحة. يحدد القالب مجموعة ملفات يتم إنشاؤها تلقائيًا داخل المشروع. بعد الإنشاء، يمكن للمستخدم فتح وتعديل هذه الملفات كالمعتاد.
+
+\section{القوالب المقترحة}
+\begin{itemize}
+    \item \textbf{\textenglish{custom\_cpu}}: قالب معالج مخصص أحادي الدورة، يتضمن:
+    \begin{itemize}
+        \item \texttt{alu.v} – وحدة الحساب والمنطق.
+        \item \texttt{register\_file.v} – ملف السجلات.
+        \item \texttt{control\_unit.v} – وحدة التحكم.
+        \item \texttt{cpu\_top.v} – الوحدة العليا.
+        \item \texttt{cpu\_tb.v} – منصة اختبار أولية.
+    \end{itemize}
+    \item \textbf{\textenglish{and\_gate}}: قالب بوابة \textenglish{AND} بسيطة، يتضمن:
+    \begin{itemize}
+        \item \texttt{and\_gate.v} – تصميم البوابة.
+        \item \texttt{and\_gate\_tb.v} – منصة اختبار.
+    \end{itemize}
+\end{itemize}
+
+% ============ 4. المتطلبات الوظيفية ============
+\chapter{المتطلبات الوظيفية}
+
+\section{إدارة القوالب}
+\begin{enumerate}[label=\textbf{FR-\arabic*:}]
+    \item يجب أن يوفر النظام قائمة بالقوالب المتاحة للمستخدم.
+    \item كل قالب له \textenglish{ID} فريد واسم وصفي ووصف قصير.
+    \item يمكن إضافة قالب جديد في الكود دون الحاجة لتعديل واجهة المستخدم.
+    \item يجب أن تكون ملفات القالب بصيغة \textenglish{Verilog} أو \textenglish{VHDL} أو نصوص قابلة للعرض في المحرر.
+\end{enumerate}
+
+\section{إنشاء مشروع بقالب}
+\begin{enumerate}[label=\textbf{FR-\arabic*:}]
+    \item عند إنشاء مشروع جديد، يمكن للمستخدم تحديد \textenglish{template\_id} اختياريًا.
+    \item إذا تم تحديد قالب، يقوم النظام تلقائيًا بإنشاء المشروع ثم إضافة جميع ملفات القالب إليه.
+    \item إذا لم يتم تحديد قالب، يُنشأ مشروع فارغ كالمعتاد.
+    \item يجب أن تكون الملفات المضافة جاهزة للفتح والتعديل والحفظ عبر الواجهة.
+\end{enumerate}
+
+\section{واجهة برمجة التطبيقات (API)}
+\subsection{سرد القوالب}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{GET /api/templates}
+    \item \textbf{المصادقة:} مطلوبة.
+    \item \textbf{الاستجابة:} مصفوفة تحتوي على \textenglish{id}، \textenglish{name}، \textenglish{description}، وعدد الملفات لكل قالب.
+\end{itemize}
+
+\subsection{إنشاء مشروع مع قالب}
+\begin{itemize}
+    \item \textbf{المسار:} \textenglish{POST /api/projects}
+    \item \textbf{البيانات:} \textenglish{\{ name, description?, template\_id? \}}
+    \item \textbf{السلوك:} إذا وُجد \textenglish{template\_id} صالح، تُنسخ ملفات القالب إلى المشروع الجديد.
+    \item \textbf{الاستجابة:} بيانات المشروع المنشأ.
+\end{itemize}
+
+% ============ 5. المتطلبات غير الوظيفية ============
+\chapter{المتطلبات غير الوظيفية}
+
+\section{الأداء}
+\begin{itemize}
+    \item زمن إنشاء مشروع بقالب لا يتجاوز ثانية واحدة في الظروف العادية.
+    \item لا يؤثر تحميل القوالب على استجابة الواجهة.
+\end{itemize}
+
+\section{قابلية التوسع}
+\begin{itemize}
+    \item يجب أن تكون بنية القوالب قابلة للتوسع بإضافة قوالب جديدة دون تعديل الواجهة.
+    \item يُفضَّل تخزين القوالب في ملفات منفصلة أو قاعدة بيانات قابلة للتوسع مستقبلاً.
+\end{itemize}
+
+\section{الأمان}
+\begin{itemize}
+    \item لا تُعرض القوالب إلا للمستخدمين المسجلين الدخول.
+    \item لا تحتوي القوالب على أي أكواد ضارة، ويجب مراجعتها قبل الإضافة.
+\end{itemize}
+
+\section{التوافق}
+\begin{itemize}
+    \item القوالب تدعم امتدادات \textenglish{.v}، \textenglish{.sv}، \textenglish{.vhd}، \textenglish{.vhdl}.
+    \item جميع الملفات تعمل مع المحاكي الحالي (Icarus/GHDL).
+\end{itemize}
+
+% ============ 6. حالات الاستخدام ============
+\chapter{حالات الاستخدام}
+
+\section{حالة استخدام: باحث ينشئ مشروع معالج مخصص}
+\begin{enumerate}
+    \item يسجل الباحث الدخول.
+    \item يضغط "مشروع جديد".
+    \item يختار قالب \textenglish{custom\_cpu}.
+    \item يدخل اسم المشروع.
+    \item يؤكد الإنشاء.
+    \item يفتح المشروع ويجد ملفات \texttt{alu.v}، \texttt{register\_file.v}، إلخ جاهزة.
+    \item يبدأ بتعديل الكود وتشغيل المحاكاة.
+\end{enumerate}
+
+\section{حالة استخدام: طالب ينشئ مشروعًا فارغًا}
+\begin{enumerate}
+    \item يسجل الطالب الدخول.
+    \item يضغط "مشروع جديد".
+    \item يترك خيار القالب فارغًا.
+    \item ينشئ المشروع.
+    \item يضيف ملفاته يدويًا.
+\end{enumerate}
+
+% ============ 7. معايير القبول ============
+\chapter{معايير القبول}
+\begin{enumerate}
+    \item يمكن للمستخدم استدعاء \textenglish{GET /api/templates} والحصول على قائمة القوالب.
+    \item عند إنشاء مشروع مع \textenglish{template\_id} صالح، تُنشأ الملفات المحددة في القالب.
+    \item عند إنشاء مشروع بدون قالب، لا تُضاف أي ملفات.
+    \item تظهر الملفات في واجهة المشروع ويمكن تحريرها.
+    \item لا يمكن الوصول إلى القوالب بدون تسجيل دخول.
+\end{enumerate}
+
+% ============ 8. خطة الاختبار ============
+\chapter{خطة الاختبار}
+\begin{itemize}
+    \item اختبار وحدات: التحقق من أن دالة إضافة ملفات القالب تعمل بشكل صحيح.
+    \item اختبار تكامل: إنشاء مشروع بقالب من واجهة المستخدم والتحقق من ظهور الملفات.
+    \item اختبار أمان: محاولة الوصول إلى \textenglish{/api/templates} بدون توكن يجب أن تُرفض.
+    \item اختبار أداء: قياس زمن إنشاء مشروع بقالب.
+\end{itemize}
+
+% ============ 9. المخاطر ============
+\chapter{المخاطر}
+\begin{itemize}
+    \item \textbf{عدم صحة أكواد القوالب:} قد تحتوي بعض القوالب على أخطاء. يجب مراجعتها قبل الإضافة.
+    \item \textbf{تضخم القوالب:} قد تزيد أحجام القوالب مع الوقت. يمكن نقلها إلى ملفات خارجية لاحقًا.
+    \item \textbf{تعارض مع التخصيص:} بعض المستخدمين قد يفضلون البدء من الصفر. نترك الخيار دائمًا بدون قالب.
+\end{itemize}
+
+% ============ 10. خاتمة ============
+\chapter{خاتمة}
+تمثل هذه الوثيقة مرجعًا لتنفيذ ميزة قوالب المشاريع. بعد اعتمادها، يمكن البدء في كتابة الكود وتحديث واجهة المستخدم.
+
+\end{document}

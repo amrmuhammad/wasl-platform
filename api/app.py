@@ -31,6 +31,191 @@ SECRET_KEY = "wasl-secret-key-change-in-production"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60
 
+# ===== قوالب المشاريع =====
+TEMPLATES = {
+    "custom_cpu": {
+        "name": "معالج مخصص أحادي الدورة",
+        "description": "قالب يحتوي على ALU، Register File، Control Unit، CPU Top، وtestbench أساسي",
+        "files": [
+            {"name": "alu.v", "path": "rtl", "content": """module alu (
+    input [31:0] a,
+    input [31:0] b,
+    input [3:0] op,
+    output reg [31:0] result,
+    output zero
+);
+
+always @(*) begin
+    case(op)
+        4'b0000: result = a + b;
+        4'b0001: result = a - b;
+        4'b0010: result = a & b;
+        4'b0011: result = a | b;
+        4'b0100: result = a ^ b;
+        4'b0101: result = ~a;
+        4'b0110: result = a << b[4:0];
+        4'b0111: result = a >> b[4:0];
+        default: result = 32'b0;
+    endcase
+end
+
+assign zero = (result == 32'b0);
+
+endmodule
+"""},
+            {"name": "register_file.v", "path": "rtl", "content": """module register_file (
+    input clk,
+    input [3:0] rs1,
+    input [3:0] rs2,
+    input [3:0] rd,
+    input [31:0] write_data,
+    input reg_write,
+    output [31:0] read_data1,
+    output [31:0] read_data2
+);
+
+reg [31:0] registers [0:15];
+
+assign read_data1 = registers[rs1];
+assign read_data2 = registers[rs2];
+
+always @(posedge clk) begin
+    if (reg_write && rd != 4'b0) begin
+        registers[rd] <= write_data;
+    end
+end
+
+endmodule
+"""},
+            {"name": "control_unit.v", "path": "rtl", "content": """module control_unit (
+    input [31:0] instruction,
+    output reg reg_write,
+    output reg [3:0] alu_op,
+    output reg [1:0] alu_src,
+    output reg mem_read,
+    output reg mem_write,
+    output reg branch,
+    output reg jump
+);
+
+always @(*) begin
+    reg_write = 1'b0;
+    alu_op = 4'b0000;
+    alu_src = 2'b00;
+    mem_read = 1'b0;
+    mem_write = 1'b0;
+    branch = 1'b0;
+    jump = 1'b0;
+
+    case(instruction[31:26])
+        6'b000000: begin
+            reg_write = 1'b1;
+            alu_op = instruction[3:0];
+        end
+        6'b001000: begin
+            reg_write = 1'b1;
+            alu_op = 4'b0000;
+            alu_src = 2'b01;
+        end
+        6'b100011: begin
+            reg_write = 1'b1;
+            mem_read = 1'b1;
+            alu_src = 2'b01;
+        end
+        6'b101011: begin
+            mem_write = 1'b1;
+            alu_src = 2'b01;
+        end
+        6'b000100: begin
+            branch = 1'b1;
+            alu_op = 4'b0001;
+        end
+        6'b000010: begin
+            jump = 1'b1;
+        end
+    endcase
+end
+
+endmodule
+"""},
+            {"name": "cpu_top.v", "path": "rtl", "content": """module cpu_top (
+    input clk,
+    input reset
+);
+
+// Instantiate modules and connect them later
+
+endmodule
+"""},
+            {"name": "cpu_tb.v", "path": "tb", "content": """`timescale 1ns/1ps
+module cpu_tb;
+
+reg clk;
+reg reset;
+
+cpu_top uut (
+    .clk(clk),
+    .reset(reset)
+);
+
+initial begin
+    clk = 0;
+    reset = 1;
+    #10 reset = 0;
+    #100 $finish;
+end
+
+always #5 clk = ~clk;
+
+initial begin
+    $dumpfile("cpu_tb.vcd");
+    $dumpvars(0, cpu_tb);
+end
+
+endmodule
+"""}
+        ]
+    },
+    "and_gate": {
+        "name": "بوابة AND",
+        "description": "مثال بسيط يحتوي على بوابة AND وtestbench",
+        "files": [
+            {"name": "and_gate.v", "path": "", "content": """module and_gate (
+    input a,
+    input b,
+    output y
+);
+assign y = a & b;
+endmodule
+"""},
+            {"name": "and_gate_tb.v", "path": "", "content": """`timescale 1ns/1ps
+module and_gate_tb;
+
+reg a, b;
+wire y;
+
+and_gate uut (.a(a), .b(b), .y(y));
+
+initial begin
+    a = 0; b = 0; #10;
+    a = 0; b = 1; #10;
+    a = 1; b = 0; #10;
+    a = 1; b = 1; #10;
+    $finish;
+end
+
+initial begin
+    $dumpfile("and_gate_tb.vcd");
+    $dumpvars(0, and_gate_tb);
+    $monitor("a=%b b=%b y=%b", a, b, y);
+end
+
+endmodule
+"""}
+        ]
+    }
+}
+
 # ===== نماذج قاعدة البيانات =====
 class User(Base):
     __tablename__ = "users"
@@ -58,6 +243,7 @@ class FileModel(Base):
     id = Column(Integer, primary_key=True, index=True)
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     name = Column(String, nullable=False)
+    path = Column(String, default="")  # مسار المجلد بدون اسم الملف
     content = Column(Text, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     project = relationship("Project", back_populates="files")
@@ -130,13 +316,19 @@ class LoginRequest(BaseModel):
 class ProjectCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    template_id: Optional[str] = None
 
 class ProjectUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
 
+class FileData(BaseModel):
+    name: str
+    content: str = ""
+    path: str = ""
+
 class FileListUpdate(BaseModel):
-    files: List[dict]
+    files: List[FileData]
 
 # ===== إعداد التطبيق =====
 app = FastAPI(title="WASL Platform API", version="1.0.0")
@@ -340,6 +532,19 @@ async def login(data: LoginRequest, db: Session = Depends(get_db)):
 async def me(current_user: User = Depends(get_current_user)):
     return {"id": current_user.id, "email": current_user.email, "name": current_user.name}
 
+# ===== نقاط نهاية القوالب =====
+@app.get("/api/templates")
+async def list_templates(current_user: User = Depends(get_current_user)):
+    templates_list = []
+    for tid, tdata in TEMPLATES.items():
+        templates_list.append({
+            "id": tid,
+            "name": tdata["name"],
+            "description": tdata["description"],
+            "file_count": len(tdata["files"])
+        })
+    return templates_list
+
 # ===== نقاط نهاية المشاريع =====
 @app.post("/api/projects", status_code=status.HTTP_201_CREATED)
 async def create_project(data: ProjectCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -347,6 +552,18 @@ async def create_project(data: ProjectCreate, current_user: User = Depends(get_c
     db.add(project)
     db.commit()
     db.refresh(project)
+
+    if data.template_id and data.template_id in TEMPLATES:
+        for file_data in TEMPLATES[data.template_id]["files"]:
+            file_model = FileModel(
+                project_id=project.id,
+                name=file_data["name"],
+                path=file_data.get("path", ""),
+                content=file_data["content"]
+            )
+            db.add(file_model)
+        db.commit()
+
     return {"id": project.id, "name": project.name, "description": project.description}
 
 @app.get("/api/projects")
@@ -362,7 +579,7 @@ async def get_project(project_id: int, current_user: User = Depends(get_current_
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
-    files = [{"name": f.name, "content": f.content} for f in project.files]
+    files = [{"name": f.name, "path": f.path, "content": f.content} for f in project.files]
     return {
         "id": project.id,
         "name": project.name,
@@ -400,11 +617,12 @@ async def save_project_files(project_id: int, data: FileListUpdate, current_user
     for f in project.files:
         db.delete(f)
     for file_data in data.files:
-        name = file_data.get("name")
-        content = file_data.get("content", "")
-        if not name:
-            continue
-        file_model = FileModel(project_id=project.id, name=name, content=content)
+        file_model = FileModel(
+            project_id=project.id,
+            name=file_data.name,
+            path=file_data.path,
+            content=file_data.content
+        )
         db.add(file_model)
     db.commit()
     return {"message": "تم حفظ الملفات"}

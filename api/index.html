@@ -13,6 +13,7 @@
         <div id="authButtons"></div>
     </header>
 
+    <!-- نافذة المصادقة -->
     <div id="authModal" class="modal" style="display:none;">
         <div class="modal-content">
             <span class="modal-close" onclick="hideAuthModal()">&times;</span>
@@ -29,17 +30,38 @@
         </div>
     </div>
 
+    <!-- نافذة إنشاء مشروع -->
+    <div id="projectModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeProjectModal()">&times;</span>
+            <h2>مشروع جديد</h2>
+            <label for="projectName">اسم المشروع:</label>
+            <input type="text" id="projectName" placeholder="أدخل اسم المشروع">
+            <label for="templateSelect">القالب:</label>
+            <select id="templateSelect">
+                <option value="">بدون قالب</option>
+            </select>
+            <button onclick="submitProject()">إنشاء</button>
+        </div>
+    </div>
+
     <div class="container">
         <aside class="sidebar" id="sidebar">
-            <div id="projectSection">
-                <h2>مشاريعي</h2>
+            <div class="sidebar-tabs">
+                <button class="sidebar-tab active" id="projectsTabBtn">مشاريعي</button>
+                <button class="sidebar-tab" id="filesTabBtn">الملفات</button>
+            </div>
+
+            <div id="projectSection" class="sidebar-section">
                 <ul id="projectList"></ul>
                 <button id="newProjectBtn">+ مشروع جديد</button>
             </div>
-            <div id="fileSection" style="display:none;">
-                <h2 id="currentProjectName"></h2>
-                <ul class="file-list" id="fileList"></ul>
+
+            <div id="fileSection" class="sidebar-section" style="display:none;">
+                <h3 id="currentProjectName"></h3>
+                <div id="fileTree"></div>
                 <button class="add-file-btn" id="addFileBtn">+ إضافة ملف</button>
+                <button class="add-folder-btn" id="addFolderBtn">+ مجلد جديد</button>
                 <button id="saveProjectBtn">حفظ المشروع</button>
             </div>
         </aside>
@@ -47,23 +69,58 @@
         <div class="splitter-vertical" id="sidebarSplitter"></div>
 
         <main class="editor-pane">
-            <div class="editor-tabs" id="editorTabs"></div>
-            <div class="editor-area">
-                <div id="monacoEditor"></div>
+            <!-- شريط repo يشبه GitHub -->
+            <div class="repo-header">
+                <div class="repo-identity">
+                    <span id="repoUser">مستخدم</span>
+                    <span class="repo-sep">/</span>
+                    <span id="repoProject" onclick="showRepoCode()" style="cursor:pointer;">مشروع</span>
+                </div>
+                <div class="repo-tabs">
+                    <button class="repo-tab active" id="codeTabBtn">Code</button>
+                </div>
+                <div class="repo-actions">
+                    <button id="addFileBtnRepo">+ ملف</button>
+                    <button id="addFolderBtnRepo">+ مجلد</button>
+                </div>
             </div>
 
-            <div class="splitter-horizontal" id="bottomSplitter"></div>
-
-            <div class="bottom-panel" id="bottomPanel">
-                <div class="run-bar">
-                    <button class="run-btn" id="runBtn">تشغيل المحاكاة</button>
-                    <span id="statusMessage" style="color: var(--primary);"></span>
+            <!-- لوحة Code: مستعرض الملفات -->
+            <div id="codePanel" class="code-panel">
+                <div class="code-panel-header">
+                    <div class="breadcrumb" id="codeBreadcrumb"></div>
                 </div>
-                <div class="results" id="results">لم تبدأ المحاكاة بعد.</div>
-                <div class="splitter-horizontal" id="resultsWaveSplitter"></div>
-                <div class="waveform-container" id="waveformContainer" style="display:none;">
-                    <h3>شكل الموجات</h3>
-                    <div id="waveform"></div>
+                <div class="code-panel-list" id="codeFileList"></div>
+            </div>
+
+            <!-- منطقة المحرر (تظهر عند فتح ملف) -->
+            <div id="editorContainer" class="editor-container" style="display:none;">
+                <div class="breadcrumb" id="breadcrumb">
+                    <span class="breadcrumb-item" id="breadcrumbUser">مستخدم</span>
+                    <span class="breadcrumb-sep">/</span>
+                    <span class="breadcrumb-item" id="breadcrumbProject">مشروع</span>
+                    <span class="breadcrumb-sep" id="breadcrumbPathSep" style="display:none;">/</span>
+                    <span class="breadcrumb-item" id="breadcrumbPath" style="display:none;"></span>
+                    <span class="breadcrumb-sep" id="breadcrumbFileSep" style="display:none;">/</span>
+                    <span class="breadcrumb-item" id="breadcrumbFile" style="display:none;"></span>
+                    <button id="backToCodeBtn" class="back-to-code">← رجوع</button>
+                </div>
+                <div class="editor-tabs" id="editorTabs"></div>
+                <div class="editor-area">
+                    <div id="monacoEditor"></div>
+                </div>
+                <div class="splitter-horizontal" id="bottomSplitter"></div>
+                <div class="bottom-panel" id="bottomPanel">
+                    <div class="run-bar">
+                        <button class="run-btn" id="runBtn">تشغيل المحاكاة</button>
+                        <span id="statusMessage" style="color: var(--primary);"></span>
+                    </div>
+                    <div class="results" id="results">لم تبدأ المحاكاة بعد.</div>
+                    <div class="splitter-horizontal" id="resultsWaveSplitter"></div>
+                    <div class="waveform-container" id="waveformContainer" style="display:none;">
+                        <h3>شكل الموجات</h3>
+                        <div id="waveform"></div>
+                    </div>
                 </div>
             </div>
         </main>
