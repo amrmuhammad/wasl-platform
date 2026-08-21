@@ -17,6 +17,13 @@ docs/*.out
 docs/*.synctex.gz
 docs/*.toc
 
+# LaTeX auxiliary files
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.toc
+
 # OS / IDE
 .DS_Store
 Thumbs.db

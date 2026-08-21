@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status
 from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, ForeignKey
 from sqlalchemy.ext.declarative import declarative_base
@@ -219,12 +220,10 @@ def parse_vcd(vcd_path: Path) -> dict:
     return {'signals': signal_list, 'max_time': max_time}
 
 def run_docker_simulation(design_dir: Path, design_files: List[str], top_module: str):
-    # تحديد نوع الملفات لاختيار المحاكي المناسب
     vhdl_extensions = {".vhd", ".vhdl"}
     is_vhdl = any(Path(f).suffix.lower() in vhdl_extensions for f in design_files)
 
     if is_vhdl:
-        # اكتشاف الوحدة العليا تلقائيًا إذا كانت top_module فارغة أو "testbench"
         if top_module in (None, "", "testbench"):
             tb_file = None
             for f in design_files:
@@ -237,7 +236,6 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
             else:
                 top_module = Path(design_files[0]).stem
 
-        # أوامر GHDL
         analyze_cmd_parts = []
         for f in design_files:
             analyze_cmd_parts.append(f"ghdl -a {f}")
@@ -248,7 +246,6 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
 
         compile_cmd = f"{analyze_cmd} && {elaborate_cmd} && {run_cmd}"
     else:
-        # Verilog
         compile_cmd = f"iverilog -o sim " + " ".join(design_files) + " && vvp sim"
 
     docker_cmd = [
@@ -413,6 +410,8 @@ async def save_project_files(project_id: int, data: FileListUpdate, current_user
     return {"message": "تم حفظ الملفات"}
 
 # ===== تقديم الواجهة =====
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
 @app.get("/", response_class=HTMLResponse)
 async def read_index():
     return FileResponse("index.html")

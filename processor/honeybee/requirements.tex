@@ -1,0 +1,367 @@
+% !TeX program = XeLaTeX
+\documentclass[12pt,a4paper]{report}
+
+\usepackage{fontspec}
+\usepackage{xcolor}
+\definecolor{mainblue}{RGB}{0,102,153}
+\definecolor{noteblue}{RGB}{0,51,102}
+\definecolor{recommend}{RGB}{0,102,51}
+
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=mainblue,
+  urlcolor=mainblue,
+  citecolor=mainblue
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist[itemize]{label=--, leftmargin=*}
+\setlist[enumerate]{label=\arabic*., leftmargin=*}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{mainblue}}
+  {\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{mainblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection}{1em}{}
+
+\usepackage{polyglossia}
+\setmainlanguage{arabic}
+\setotherlanguage{english}
+
+\setmainfont{Amiri}[Script=Arabic, Scale=1.1]
+\newfontfamily\arabicfont[Script=Arabic]{Amiri}
+\newfontfamily\englishfont{Latin Modern Roman}
+\newfontfamily\arabicfonttt[Script=Arabic]{Amiri}
+\setmonofont{Latin Modern Mono}
+
+\begin{document}
+
+% ============ صفحة العنوان ============
+\begin{titlepage}
+\centering
+{\Huge\bfseries\color{mainblue} وثيقة متطلبات المعالج المخصص للهواتف المحمولة\par}
+\vspace{0.5cm}
+{\LARGE مشروع تعليمي/بحثي – منصة وَصْل\par}
+\vspace{1.5cm}
+{\Large الإصدار 0.2\par}
+\vspace{0.5cm}
+{\Large التاريخ: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large المالك: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large الحالة: مسودة للنقاش\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============ 1. المقدمة ============
+\chapter{المقدمة}
+
+\section{الغرض من الوثيقة}
+تهدف هذه الوثيقة إلى تحديد المتطلبات التصميمية لمعالج مخصص يُطوَّر لأغراض تعليمية/بحثية في مجال تصميم العتاد، مع التركيز على التطبيقات الموجهة للهواتف المحمولة. توفر الوثيقة دراسة مفصلة للمفاضلات (\textenglish{Tradeoffs}) الرئيسية التي يجب مراعاتها قبل البدء بكتابة \textenglish{RTL}.
+
+\section{خلفية المشروع}
+المشروع جزء من منصة \textbf{وَصْل} للمحاكاة عن بُعد، ويسعى إلى تمكين الباحثين والطلاب من تصميم معالج من الصفر دون الاعتماد على معمارية جاهزة مثل \textenglish{RISC-V} أو \textenglish{ARM}. الهدف النهائي هو بناء معالج مفتوح المصدر يمكن تنفيذه على \textenglish{FPGA} ومحاكاته داخل المنصة.
+
+\section{الجمهور المستهدف}
+\begin{itemize}
+    \item طلاب هندسة الحاسوب والإلكترونيات.
+    \item الباحثون في مجال المعالجات المدمجة.
+    \item مطورو البرمجيات الثابتة للمعالجات المخصصة.
+\end{itemize}
+
+% ============ 2. اعتبارات عامة ============
+\chapter{اعتبارات عامة}
+قبل مناقشة التفاصيل التقنية، يجب التأكيد على أن هذا المشروع تعليمي/بحثي أولاً، وبالتالي فإن الأولوية هي للوضوح وسهولة الفهم وقابلية التوسع، وليس تحقيق أعلى أداء أو أقل استهلاك طاقة. ومع ذلك، سنأخذ في الاعتبار القيود الواقعية للهواتف المحمولة كتوجه مستقبلي.
+
+\section{الأولويات}
+\begin{enumerate}
+    \item الوظيفة الصحيحة (\textenglish{Correctness}).
+    \item سهولة الفهم والتحقق.
+    \item قابلية التوسع إلى نسخ أكثر تعقيدًا.
+    \item الأداء واستهلاك الطاقة (في مراحل متقدمة).
+\end{enumerate}
+
+% ============ 3. دراسة المفاضلات الرئيسية ============
+\chapter{دراسة المفاضلات الرئيسية}
+فيما يلي تحليل تفصيلي لكل قرار تصميمي، مع الخيارات المتاحة ومزاياها وعيوبها والتوصية الأولية لمشروع تعليمي.
+
+\section{حجم الكلمة (\textenglish{Word Length})}
+
+\subsection{الخيارات}
+\begin{itemize}
+    \item \textbf{16 بت:} مساحة عنوان صغيرة (64KB)، عرض بيانات أقل.
+    \item \textbf{32 بت:} مساحة عنوان كبيرة (4GB)، عرض بيانات 32 بت.
+    \item \textbf{64 بت:} مساحة عنوان هائلة، عرض بيانات 64 بت.
+\end{itemize}
+
+\subsection{المفاضلات}
+\begin{center}
+\begin{tabular}{|p{0.15\textwidth}|p{0.25\textwidth}|p{0.25\textwidth}|p{0.2\textwidth}|}
+\hline
+\textbf{الحجم} & \textbf{المزايا} & \textbf{العيوب} & \textbf{ملاءمة تعليمية} \\
+\hline
+\textenglish{16-bit} & منطق أبسط، استهلاك أقل، حجم أصغر & مساحة عنوان محدودة، قدرة حسابية أقل & جيد للبداية لكنه مقيد \\
+\hline
+\textenglish{32-bit} & توازن ممتاز، معيار صناعي، مرونة & تعقيد أكبر قليلاً في \textenglish{ALU} و\textenglish{RF} & \textbf{مثالي} \\
+\hline
+\textenglish{64-bit} & قدرة حسابية عالية، عنونة كبيرة & تعقيد كبير، استهلاك طاقة أعلى & غير مناسب لمشروع أول \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{التوصية}
+نختار \textbf{32 بت} لأنه الحجم الأكثر شيوعًا في المعالجات الحديثة، ويوفر توازنًا بين التعقيد والقدرة. هذا يسمح بالتوافق مع الأدبيات الأكاديمية ويسهّل الانتقال إلى تصميمات أكبر.
+
+\section{عدد السجلات العامة}
+
+\subsection{الخيارات}
+\begin{itemize}
+    \item \textbf{8 سجلات:} ترميز \textenglish{3-bit}، \textenglish{Register file} صغير.
+    \item \textbf{16 سجلًا:} ترميز \textenglish{4-bit}.
+    \item \textbf{32 سجلًا:} ترميز \textenglish{5-bit}، معيار \textenglish{RISC}.
+\end{itemize}
+
+\subsection{المفاضلات}
+عدد أكبر من السجلات يقلل الحاجة للوصول إلى الذاكرة، لكنه يزيد حجم الترميز ومساحة \textenglish{Register file}. عدد أقل يبسط التصميم لكنه قد يحد من كفاءة البرمجة.
+
+\subsection{التوصية}
+نبدأ بـ \textbf{16 سجلًا} لتبسيط الترميز وتقليل التعقيد، مع إمكانية التوسع إلى 32 لاحقًا. هذا يعطي مرونة كافية للبرامج التعليمية.
+
+\section{أنواع التعليمات}
+
+\subsection{الفئات الأساسية}
+\begin{enumerate}
+    \item \textbf{حسابية/منطقية:} \textenglish{ADD, SUB, AND, OR, XOR, NOT, SHL, SHR}.
+    \item \textbf{نقل البيانات:} \textenglish{LOAD, STORE} (بعرض 8/16/32).
+    \item \textbf{التحكم بالتدفق:} \textenglish{JUMP, BRANCH (BEQ, BNE), CALL, RETURN}.
+    \item \textbf{تعليمات خاصة:} \textenglish{NOP, HALT, INT enable/disable}.
+\end{enumerate}
+
+\subsection{المفاضلات}
+إضافة تعليمات كثيرة تزيد من مرونة البرمجة لكنها تعقّد \textenglish{Decoder} و\textenglish{Datapath}. تعليمات مثل \textenglish{MULTIPLY} يمكن تنفيذها برمجيًا لتوفير المساحة في البداية.
+
+\subsection{التوصية}
+نبدأ بمجموعة \textenglish{RISC} مصغرة تتضمن 20-25 تعليمة تغطي الأساسيات. نتجنب التعليمات المعقدة مثل الضرب والقسمة في المرحلة الأولى.
+
+\section{واجهة الذاكرة}
+
+\subsection{الخيارات}
+\begin{itemize}
+    \item \textbf{\textenglish{Harvard}:} ذاكرة تعليمات وذاكرة بيانات منفصلتان.
+    \item \textbf{\textenglish{Von Neumann}:} ذاكرة موحدة.
+\end{itemize}
+
+\subsection{المفاضلات}
+\textenglish{Harvard} أبسط في التنفيذ ويتيح جلب التعليمات وقراءة البيانات في نفس الدورة، لكنه لا يسمح بالكود المعدل ذاتيًا. \textenglish{Von Neumann} أكثر مرونة لكنه يحتاج تحكمًا إضافيًا في التعارض.
+
+\subsection{التوصية}
+نستخدم \textbf{\textenglish{Harvard}} لبساطته وسهولة فهمه، وهو خيار شائع في المعالجات التعليمية.
+
+\section{المعمارية الدقيقة}
+
+\subsection{الخيارات}
+\begin{itemize}
+    \item \textbf{\textenglish{Single-cycle}:} كل تعليمة تكتمل في دورة ساعة واحدة.
+    \item \textbf{\textenglish{Multi-cycle}:} تقسيم التنفيذ إلى خطوات.
+    \item \textbf{\textenglish{Pipelined}:} تداخل تنفيذ التعليمات.
+\end{itemize}
+
+\subsection{المفاضلات}
+\begin{center}
+\begin{tabular}{|p{0.22\textwidth}|p{0.25\textwidth}|p{0.25\textwidth}|p{0.15\textwidth}|}
+\hline
+\textbf{النوع} & \textbf{المزايا} & \textbf{العيوب} & \textbf{ملاءمة} \\
+\hline
+\textenglish{Single-cycle} & أسهل فهمًا وتنفيذًا & تردد منخفض، مساحة أكبر & \textbf{مثالي للبداية} \\
+\hline
+\textenglish{Multi-cycle} & تردد أعلى قليلاً & \textenglish{FSM} معقد & خطوة ثانية \\
+\hline
+\textenglish{Pipelined} & أعلى أداء & معالجة \textenglish{hazards}، تعقيد كبير & يُدرس لاحقًا \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{التوصية}
+نبدأ بـ \textbf{\textenglish{Single-cycle}} لبناء أساس متين، ثم ننتقل إلى \textbf{\textenglish{Pipelined}} كتوسيع طبيعي بعد التحقق من النسخة الأولى.
+
+\section{وحدات التنفيذ}
+
+\subsection{الخيارات}
+\begin{itemize}
+    \item \textbf{\textenglish{ALU}:} أساسي (\textenglish{Add/Sub/Logic/Compare}).
+    \item \textbf{\textenglish{Shifter}:} يمكن دمجه أو فصله.
+    \item \textbf{\textenglish{Multiplier}:} يمكن تنفيذه تسلسليًا أو تركيبيًا.
+\end{itemize}
+
+\subsection{التوصية}
+نبدأ بـ \textbf{\textenglish{ALU}} يحتوي على عمليات حسابية ومنطقية وإزاحات (\textenglish{Barrel Shifter}). نؤجل الـ \textenglish{Multiplier} أو ننفذه تسلسليًا (\textenglish{Shift-add}) في مرحلة لاحقة.
+
+\section{التردد المستهدف}
+
+\subsection{الاعتبارات}
+\begin{itemize}
+    \item للتصميم التعليمي على \textenglish{FPGA}: 50-100 \textenglish{MHz} هدف واقعي.
+    \item التردد يتحدد بالمسار الحرج بعد التوليف.
+    \item \textenglish{Pipelining} يرفع التردد.
+\end{itemize}
+
+\subsection{التوصية}
+لا نضع ترددًا ثابتًا الآن، ولكن نستهدف \textenglish{FPGA} بتردد \textbf{50 \textenglish{MHz}} كنقطة بداية. سيتم قياس التردد الفعلي بعد التوليف.
+
+\section{استهلاك الطاقة}
+
+\subsection{الاعتبارات}
+\begin{itemize}
+    \item للهواتف المحمولة، الطاقة عامل حاسم.
+    \item في مشروع تعليمي، الأولوية للوظيفة ثم تحسين الطاقة.
+    \item يمكن تطبيق \textenglish{Clock Gating} لاحقًا.
+\end{itemize}
+
+\subsection{التوصية}
+نؤجل تحسين الطاقة بعد التحقق الوظيفي، مع توثيق أن التصميم سيحتاج تحسينات طاقة إذا استُهدف للهواتف.
+
+\section{الوحدات الطرفية}
+
+\subsection{الخيارات الأساسية}
+\begin{itemize}
+    \item \textbf{\textenglish{UART}:} للتواصل مع الحاسوب.
+    \item \textbf{\textenglish{GPIO}:} للتحكم بمصابيح وقراءة مفاتيح.
+    \item \textbf{\textenglish{Timer}:} لتوليد مقاطعات دورية.
+    \item \textbf{مقاطعات:} ضرورية للتعامل مع الأحداث غير المتزامنة.
+\end{itemize}
+
+\subsection{التوصية}
+نبدأ بـ \textbf{\textenglish{UART} + \textenglish{GPIO} + \textenglish{Timer}} ومتحكم مقاطعات بسيط. نضيف \textenglish{SPI/I2C} لاحقًا إذا لزم.
+
+% ============ 4. المتطلبات الوظيفية ============
+\chapter{المتطلبات الوظيفية}
+
+\section{نموذج البرمجة}
+\begin{itemize}
+    \item حجم الكلمة: 32 بت.
+    \item عدد السجلات: 16 (\textenglish{R0-R15}).
+    \item سجلات خاصة: \textenglish{PC (32-bit), SP} (اختياري), \textenglish{Flags (Zero, Negative, Carry, Overflow)}.
+    \item مساحة العنوان: \textenglish{32-bit} (لكن التنفيذ الفعلي سيكون أصغر على \textenglish{FPGA}).
+\end{itemize}
+
+\section{مجموعة التعليمات}
+\subsection{التعليمات الحسابية والمنطقية}
+\textenglish{ADD, SUB, AND, OR, XOR, NOT, SHL, SHR, CMP}.
+
+\subsection{تعليمات نقل البيانات}
+\textenglish{LOAD, STORE} (عرض 8/16/32).
+
+\subsection{تعليمات التحكم}
+\textenglish{JUMP, BEQ, BNE, CALL, RETURN}.
+
+\subsection{تعليمات خاصة}
+\textenglish{NOP, HALT}.
+
+\section{صيغ التعليمات}
+سيتم تحديدها لاحقًا في وثيقة \textenglish{ISA} منفصلة، مع أمثلة:
+\begin{itemize}
+    \item \textenglish{R-type}: \textenglish{opcode (6) | rd (4) | rs1 (4) | rs2 (4) | funct (14)}
+    \item \textenglish{I-type}: \textenglish{opcode (6) | rd (4) | rs1 (4) | immediate (18)}
+    \item \textenglish{B-type}: \textenglish{opcode (6) | rs1 (4) | rs2 (4) | offset (18)}
+    \item \textenglish{J-type}: \textenglish{opcode (6) | target (26)}
+\end{itemize}
+(الأرقام قابلة للتعديل)
+
+\section{وحدة الحساب والمنطق (\textenglish{ALU})}
+\begin{itemize}
+    \item العمليات: \textenglish{ADD, SUB, AND, OR, XOR, NOT, SHL, SHR, compare}.
+    \item عرض المعاملات: \textenglish{32-bit}.
+    \item توليد أعلام: \textenglish{Zero, Negative, Carry, Overflow}.
+\end{itemize}
+
+\section{ملف السجلات}
+\begin{itemize}
+    \item 16 سجلًا.
+    \item منفذان للقراءة ومنفذ واحد للكتابة.
+    \item القراءة غير متزامنة، الكتابة على حافة الساعة.
+\end{itemize}
+
+\section{الذاكرة}
+\begin{itemize}
+    \item معمارية \textenglish{Harvard}.
+    \item ذاكرة تعليمات: 4KB (1024 كلمة \textenglish{32-bit}).
+    \item ذاكرة بيانات: 8KB.
+    \item واجهة بسيطة مع إشارات \textenglish{read/write/data/address}.
+\end{itemize}
+
+% ============ 5. المتطلبات غير الوظيفية ============
+\chapter{المتطلبات غير الوظيفية}
+
+\section{الأداء}
+\begin{itemize}
+    \item التردد المستهدف: 50 \textenglish{MHz} على \textenglish{FPGA}.
+    \item عدد الدورات لكل تعليمة: 1 (\textenglish{Single-cycle}) في البداية.
+\end{itemize}
+
+\section{استهلاك الطاقة}
+\begin{itemize}
+    \item الجهد: 1.8V أو 3.3V حسب \textenglish{FPGA}.
+    \item لا توجد متطلبات صارمة الآن، مع وضع \textenglish{Clock Gating} كتحسين مستقبلي.
+\end{itemize}
+
+\section{المساحة}
+\begin{itemize}
+    \item ميزانية البوابات: غير محددة، لكن يفضل أن تكون مناسبة لـ \textenglish{FPGA} صغيرة.
+\end{itemize}
+
+\section{الاعتمادية}
+\begin{itemize}
+    \item لا متطلبات خاصة حاليًا.
+\end{itemize}
+
+% ============ 6. خطة التحقق ============
+\chapter{خطة التحقق}
+\begin{enumerate}
+    \item اختبارات وحدة لكل مكوّن (\textenglish{ALU, Register File, Decoder, Control Unit}).
+    \item اختبارات تكاملية للتعليمات الفردية.
+    \item برنامج اختبار بسيط يعمل على المعالج ويطبع نتائج عبر \textenglish{UART}.
+    \item قياس التغطية (\textenglish{Code Coverage}) في المحاكاة.
+    \item اختبار على \textenglish{FPGA} باستخدام \textenglish{GPIO} ومصابيح.
+\end{enumerate}
+
+% ============ 7. المخاطر ============
+\chapter{المخاطر والتخفيف}
+\begin{itemize}
+    \item \textbf{تعقيد التحكم:} ابدأ بتعليمات قليلة ثم وسّع.
+    \item \textbf{أخطاء التوقيت:} استخدم \textenglish{Single-cycle} أولاً.
+    \item \textbf{صعوبة تصحيح الأخطاء:} اعتمد على المحاكاة الموجية وكتابة \textenglish{testbenches} شاملة.
+    \item \textbf{نقص الموارد على \textenglish{FPGA}:} ابدأ بأحجام ذاكرة صغيرة.
+\end{itemize}
+
+% ============ 8. خارطة الطريق ============
+\chapter{خارطة الطريق}
+\begin{itemize}
+    \item \textbf{المرحلة 1:} تحديد \textenglish{ISA} وصيغ التعليمات وكتابة وثيقة \textenglish{ISA}.
+    \item \textbf{المرحلة 2:} تصميم \textenglish{ALU} و \textenglish{Register File} و \textenglish{Decoder} و \textenglish{Control Unit}.
+    \item \textbf{المرحلة 3:} بناء \textenglish{Single-cycle CPU} كامل.
+    \item \textbf{المرحلة 4:} إضافة \textenglish{UART} و \textenglish{GPIO} و \textenglish{Timer}.
+    \item \textbf{المرحلة 5:} (اختياري) الانتقال إلى \textenglish{Pipelined}.
+\end{itemize}
+
+\end{document}
