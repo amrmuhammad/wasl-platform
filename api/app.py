@@ -4,12 +4,14 @@ import subprocess
 import tempfile
 import json
 import logging
+import zipfile
+import io
 from pathlib import Path
 from typing import List, Optional
 from datetime import datetime, timedelta
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, status
-from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
+from fastapi.responses import JSONResponse, HTMLResponse, FileResponse, StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -45,16 +47,268 @@ TEMPLATES = {
         "name": "معالج مخصص أحادي الدورة",
         "description": "قالب يحتوي على ALU، Register File، Control Unit، CPU Top، وtestbench أساسي",
         "files": [
-            {"name": "alu.v", "path": "rtl", "content": """module alu ..."""},
-            # ... باقي القوالب كما في النسخة السابقة
+            {"name": "alu.v", "path": "rtl", "content": """module alu (
+    input [31:0] a,
+    input [31:0] b,
+    input [3:0] op,
+    output reg [31:0] result,
+    output zero
+);
+
+always @(*) begin
+    case(op)
+        4'b0000: result = a + b;
+        4'b0001: result = a - b;
+        4'b0010: result = a & b;
+        4'b0011: result = a | b;
+        4'b0100: result = a ^ b;
+        4'b0101: result = (a < b) ? 32'b1 : 32'b0;
+        default: result = 32'b0;
+    endcase
+end
+
+assign zero = (result == 32'b0);
+
+endmodule
+"""},
+            {"name": "register_file.v", "path": "rtl", "content": """module register_file (
+    input clk,
+    input [4:0] rs1,
+    input [4:0] rs2,
+    input [4:0] rd,
+    input [31:0] write_data,
+    input reg_write,
+    output [31:0] read_data1,
+    output [31:0] read_data2
+);
+
+reg [31:0] registers [0:31];
+
+assign read_data1 = (rs1 == 5'b0) ? 32'b0 : registers[rs1];
+assign read_data2 = (rs2 == 5'b0) ? 32'b0 : registers[rs2];
+
+always @(posedge clk) begin
+    if (reg_write && rd != 5'b0) begin
+        registers[rd] <= write_data;
+    end
+end
+
+endmodule
+"""},
+            {"name": "control_unit.v", "path": "rtl", "content": """module control_unit (
+    input [31:0] instruction,
+    output reg reg_write,
+    output reg reg_dst,
+    output reg [3:0] alu_op,
+    output reg [1:0] alu_src,
+    output reg mem_read,
+    output reg mem_write,
+    output reg branch,
+    output reg jump
+);
+
+wire [5:0] opcode = instruction[31:26];
+wire [5:0] funct  = instruction[5:0];
+
+always @(*) begin
+    reg_write = 1'b0;
+    reg_dst = 1'b0;
+    alu_op = 4'b0000;
+    alu_src = 2'b00;
+    mem_read = 1'b0;
+    mem_write = 1'b0;
+    branch = 1'b0;
+    jump = 1'b0;
+
+    case(opcode)
+        6'b000000: begin
+            reg_write = 1'b1;
+            reg_dst = 1'b1;
+            case(funct)
+                6'b100000: alu_op = 4'b0000;
+                6'b100010: alu_op = 4'b0001;
+                6'b100100: alu_op = 4'b0010;
+                6'b100101: alu_op = 4'b0011;
+                6'b100110: alu_op = 4'b0100;
+                6'b101010: alu_op = 4'b0101;
+                default: alu_op = 4'b0000;
+            endcase
+        end
+        6'b001000: begin
+            reg_write = 1'b1;
+            alu_op = 4'b0000;
+            alu_src = 2'b01;
+        end
+        6'b100011: begin
+            reg_write = 1'b1;
+            mem_read = 1'b1;
+            alu_src = 2'b01;
+        end
+        6'b101011: begin
+            mem_write = 1'b1;
+            alu_src = 2'b01;
+        end
+        6'b000100: begin
+            branch = 1'b1;
+            alu_op = 4'b0001;
+        end
+        6'b000010: begin
+            jump = 1'b1;
+        end
+    endcase
+end
+
+endmodule
+"""},
+            {"name": "cpu_top.v", "path": "rtl", "content": """module cpu_top (
+    input clk,
+    input reset
+);
+
+wire [31:0] pc, pc_next, instruction;
+wire [31:0] read_data1, read_data2;
+wire [31:0] alu_result, mem_read_data;
+wire [31:0] write_data;
+wire reg_write, reg_dst, mem_read, mem_write, branch, jump;
+wire [3:0] alu_op;
+wire [1:0] alu_src;
+wire zero;
+
+reg [31:0] pc_reg;
+always @(posedge clk or posedge reset) begin
+    if (reset) pc_reg <= 0;
+    else       pc_reg <= pc_next;
+end
+assign pc = pc_reg;
+
+instruction_memory imem (
+    .address(pc),
+    .instruction(instruction)
+);
+
+wire [4:0] write_reg = reg_dst ? instruction[15:11] : instruction[20:16];
+
+register_file rf (
+    .clk(clk),
+    .rs1(instruction[25:21]),
+    .rs2(instruction[20:16]),
+    .rd(write_reg),
+    .write_data(write_data),
+    .reg_write(reg_write),
+    .read_data1(read_data1),
+    .read_data2(read_data2)
+);
+
+control_unit cu (
+    .instruction(instruction),
+    .reg_write(reg_write),
+    .reg_dst(reg_dst),
+    .alu_op(alu_op),
+    .alu_src(alu_src),
+    .mem_read(mem_read),
+    .mem_write(mem_write),
+    .branch(branch),
+    .jump(jump)
+);
+
+wire [31:0] sign_ext_imm = {{16{instruction[15]}}, instruction[15:0]};
+wire [31:0] alu_b = (alu_src == 2'b01) ? sign_ext_imm : read_data2;
+
+alu alu_inst (
+    .a(read_data1),
+    .b(alu_b),
+    .op(alu_op),
+    .result(alu_result),
+    .zero(zero)
+);
+
+data_memory dmem (
+    .clk(clk),
+    .address(alu_result),
+    .write_data(read_data2),
+    .mem_read(mem_read),
+    .mem_write(mem_write),
+    .read_data(mem_read_data)
+);
+
+assign write_data = mem_read ? mem_read_data : alu_result;
+
+wire [31:0] branch_addr = pc + (sign_ext_imm << 2);
+assign pc_next = jump ? {pc[31:28], instruction[25:0], 2'b00} :
+                  (branch && zero) ? branch_addr :
+                  pc + 4;
+
+endmodule
+"""},
+            {"name": "cpu_tb.v", "path": "tb", "content": """`timescale 1ns/1ps
+module cpu_tb;
+
+reg clk;
+reg reset;
+
+cpu_top uut (
+    .clk(clk),
+    .reset(reset)
+);
+
+initial begin
+    clk = 0;
+    reset = 1;
+    #10 reset = 0;
+    #300 $finish;
+end
+
+always #5 clk = ~clk;
+
+initial begin
+    $dumpfile("cpu_tb.vcd");
+    $dumpvars(0, cpu_tb);
+    $monitor("Time=%0t | PC=%h | Instr=%h | r1=%h | r2=%h | r3=%h | r4=%h",
+             $time, uut.pc, uut.instruction,
+             uut.rf.registers[1], uut.rf.registers[2],
+             uut.rf.registers[3], uut.rf.registers[4]);
+end
+
+endmodule
+"""}
         ]
     },
     "and_gate": {
         "name": "بوابة AND",
         "description": "مثال بسيط يحتوي على بوابة AND وtestbench",
         "files": [
-            {"name": "and_gate.v", "path": "", "content": """module and_gate ..."""},
-            # ... باقي القوالب
+            {"name": "and_gate.v", "path": "", "content": """module and_gate (
+    input a,
+    input b,
+    output y
+);
+assign y = a & b;
+endmodule
+"""},
+            {"name": "and_gate_tb.v", "path": "", "content": """`timescale 1ns/1ps
+module and_gate_tb;
+
+reg a, b;
+wire y;
+
+and_gate uut (.a(a), .b(b), .y(y));
+
+initial begin
+    a = 0; b = 0; #10;
+    a = 0; b = 1; #10;
+    a = 1; b = 0; #10;
+    a = 1; b = 1; #10;
+    $finish;
+end
+
+initial begin
+    $dumpfile("and_gate_tb.vcd");
+    $dumpvars(0, and_gate_tb);
+    $monitor("a=%b b=%b y=%b", a, b, y);
+end
+
+endmodule
+"""}
         ]
     }
 }
@@ -86,7 +340,7 @@ class FileModel(Base):
     id = Column(Integer, primary_key=True, index=True)
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
     name = Column(String, nullable=False)
-    path = Column(String, default="")  # مسار المجلد بدون اسم الملف
+    path = Column(String, default="")
     content = Column(Text, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     project = relationship("Project", back_populates="files")
@@ -95,30 +349,24 @@ Base.metadata.create_all(bind=engine)
 
 # ===== دوال مساعدة =====
 def get_db():
-    """توفير جلسة قاعدة بيانات وإغلاقها بعد الاستخدام."""
-    logger.debug("فتح جلسة قاعدة البيانات")
     db = SessionLocal()
     try:
         yield db
     finally:
-        logger.debug("إغلاق جلسة قاعدة البيانات")
         db.close()
 
 def hash_password(password: str) -> str:
-    """تجزئة كلمة المرور باستخدام bcrypt."""
     password_bytes = password.encode('utf-8')[:72]
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(password_bytes, salt)
     return hashed.decode('utf-8')
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """التحقق من كلمة المرور."""
     password_bytes = plain_password.encode('utf-8')[:72]
     hashed_bytes = hashed_password.encode('utf-8')
     return bcrypt.checkpw(password_bytes, hashed_bytes)
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
-    """إنشاء رمز وصول JWT."""
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
@@ -134,7 +382,6 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db)
 ):
-    """استخراج المستخدم الحالي من رمز JWT."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="غير مصرح بالوصول",
@@ -153,7 +400,6 @@ async def get_current_user(
     if user is None:
         logger.warning(f"المستخدم صاحب المعرف {user_id} غير موجود")
         raise credentials_exception
-    logger.debug(f"تم التحقق من المستخدم: {user.email}")
     return user
 
 # ===== نماذج Pydantic =====
@@ -199,7 +445,6 @@ class SimulateRequest(BaseModel):
     top_module: Optional[str] = "testbench"
 
 def parse_vcd(vcd_path: Path) -> dict:
-    """قراءة ملف VCD واستخراج الإشارات والتغيرات."""
     logger.info(f"تحليل ملف VCD: {vcd_path}")
     signals = {}
     current_time = 0
@@ -268,7 +513,6 @@ def parse_vcd(vcd_path: Path) -> dict:
     return {'signals': signal_list, 'max_time': max_time}
 
 def run_docker_simulation(design_dir: Path, design_files: List[str], top_module: str):
-    """تشغيل المحاكاة داخل Docker."""
     vhdl_extensions = {".vhd", ".vhdl"}
     is_vhdl = any(Path(f).suffix.lower() in vhdl_extensions for f in design_files)
     logger.info(f"بدء المحاكاة، النوع: {'VHDL' if is_vhdl else 'Verilog'}")
@@ -325,7 +569,6 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
 
 @app.post("/api/simulate")
 async def simulate(request: SimulateRequest):
-    """نقطة نهاية تشغيل المحاكاة."""
     logger.info(f"استقبال طلب محاكاة بـ {len(request.files)} ملف")
     if not request.files:
         raise HTTPException(status_code=400, detail="يجب إرسال ملف واحد على الأقل")
@@ -370,7 +613,6 @@ async def simulate(request: SimulateRequest):
 # ===== نقاط نهاية المصادقة =====
 @app.post("/api/auth/signup", status_code=status.HTTP_201_CREATED)
 async def signup(data: SignupRequest, db: Session = Depends(get_db)):
-    """إنشاء حساب جديد."""
     logger.info(f"محاولة إنشاء حساب: {data.email}")
     existing = db.query(User).filter(User.email == data.email).first()
     if existing:
@@ -389,7 +631,6 @@ async def signup(data: SignupRequest, db: Session = Depends(get_db)):
 
 @app.post("/api/auth/login")
 async def login(data: LoginRequest, db: Session = Depends(get_db)):
-    """تسجيل الدخول."""
     logger.info(f"محاولة تسجيل دخول: {data.email}")
     user = db.query(User).filter(User.email == data.email).first()
     if not user or not verify_password(data.password, user.password_hash):
@@ -404,14 +645,12 @@ async def login(data: LoginRequest, db: Session = Depends(get_db)):
 
 @app.get("/api/auth/me")
 async def me(current_user: User = Depends(get_current_user)):
-    """جلب بيانات المستخدم الحالي."""
     logger.debug(f"جلب بيانات المستخدم: {current_user.email}")
     return {"id": current_user.id, "email": current_user.email, "name": current_user.name}
 
 # ===== نقاط نهاية القوالب =====
 @app.get("/api/templates")
 async def list_templates(current_user: User = Depends(get_current_user)):
-    """سرد القوالب المتاحة."""
     logger.info("جلب قائمة القوالب")
     templates_list = []
     for tid, tdata in TEMPLATES.items():
@@ -427,7 +666,6 @@ async def list_templates(current_user: User = Depends(get_current_user)):
 # ===== نقاط نهاية المشاريع =====
 @app.post("/api/projects", status_code=status.HTTP_201_CREATED)
 async def create_project(data: ProjectCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """إنشاء مشروع جديد مع دعم القوالب."""
     logger.info(f"إنشاء مشروع: {data.name} (قالب: {data.template_id or 'بدون'})")
     project = Project(owner_id=current_user.id, name=data.name, description=data.description)
     db.add(project)
@@ -451,7 +689,6 @@ async def create_project(data: ProjectCreate, current_user: User = Depends(get_c
 
 @app.get("/api/projects")
 async def list_projects(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """سرد مشاريع المستخدم."""
     logger.info(f"جلب مشاريع المستخدم: {current_user.email}")
     projects = db.query(Project).filter(Project.owner_id == current_user.id).all()
     logger.debug(f"عدد المشاريع: {len(projects)}")
@@ -462,7 +699,6 @@ async def list_projects(current_user: User = Depends(get_current_user), db: Sess
 
 @app.get("/api/projects/{project_id}")
 async def get_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """جلب تفاصيل مشروع مع ملفاته."""
     logger.info(f"جلب المشروع: {project_id}")
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
@@ -482,7 +718,6 @@ async def get_project(project_id: int, current_user: User = Depends(get_current_
 
 @app.put("/api/projects/{project_id}")
 async def update_project(project_id: int, data: ProjectUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """تحديث بيانات مشروع."""
     logger.info(f"تحديث المشروع: {project_id}")
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
@@ -497,7 +732,6 @@ async def update_project(project_id: int, data: ProjectUpdate, current_user: Use
 
 @app.delete("/api/projects/{project_id}")
 async def delete_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """حذف مشروع."""
     logger.info(f"حذف المشروع: {project_id}")
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
@@ -510,19 +744,15 @@ async def delete_project(project_id: int, current_user: User = Depends(get_curre
 
 @app.put("/api/projects/{project_id}/files")
 async def save_project_files(project_id: int, data: FileListUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """حفظ ملفات المشروع (استبدال كامل)."""
     logger.info(f"حفظ ملفات المشروع {project_id} ({len(data.files)} ملف)")
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
         logger.warning(f"المشروع {project_id} غير موجود")
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
 
-    # حذف الملفات القديمة
     for f in project.files:
-        logger.debug(f"حذف الملف القديم: {f.name}")
         db.delete(f)
 
-    # إضافة الملفات الجديدة
     for file_data in data.files:
         file_model = FileModel(
             project_id=project.id,
@@ -537,11 +767,90 @@ async def save_project_files(project_id: int, data: FileListUpdate, current_user
     logger.info("تم حفظ الملفات بنجاح")
     return {"message": "تم حفظ الملفات"}
 
+# ===== نقطة نهاية تصدير مشروع =====
+@app.get("/api/projects/{project_id}/export")
+async def export_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    logger.info(f"تصدير المشروع {project_id}")
+    project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
+    if not project:
+        logger.warning(f"المشروع {project_id} غير موجود")
+        raise HTTPException(status_code=404, detail="المشروع غير موجود")
+
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+        for file_model in project.files:
+            if file_model.name == '.folder':
+                continue
+            full_path = f"{file_model.path}/{file_model.name}" if file_model.path else file_model.name
+            zip_file.writestr(full_path, file_model.content or "")
+            logger.debug(f"أضيف الملف: {full_path}")
+
+    zip_buffer.seek(0)
+    filename = f"{project.name}.zip"
+    logger.info(f"تم إنشاء ملف ZIP بحجم {zip_buffer.getbuffer().nbytes} بايت")
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+# ===== نقطة نهاية استيراد مشروع =====
+@app.post("/api/projects/import", status_code=status.HTTP_201_CREATED)
+async def import_project(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info("بدء استيراد مشروع من ZIP")
+    if not file.filename.endswith('.zip'):
+        raise HTTPException(status_code=400, detail="يجب رفع ملف ZIP")
+
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="حجم الملف يتجاوز الحد الأقصى")
+
+    project_name = Path(file.filename).stem
+    project = Project(owner_id=current_user.id, name=project_name, description="مستورد من ملف ZIP")
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as zip_file:
+            for entry in zip_file.namelist():
+                if entry.endswith('/'):
+                    continue
+                path_parts = entry.split('/')
+                file_name = path_parts[-1]
+                folder_path = '/'.join(path_parts[:-1]) if len(path_parts) > 1 else ''
+                file_content = zip_file.read(entry).decode('utf-8', errors='ignore')
+
+                file_model = FileModel(
+                    project_id=project.id,
+                    name=file_name,
+                    path=folder_path,
+                    content=file_content
+                )
+                db.add(file_model)
+                logger.debug(f"استيراد الملف: {folder_path}/{file_name}")
+        db.commit()
+        logger.info(f"تم استيراد المشروع {project.name} (ID: {project.id})")
+        return {"id": project.id, "name": project.name, "description": project.description}
+    except zipfile.BadZipFile:
+        logger.error("ملف ZIP تالف")
+        db.delete(project)
+        db.commit()
+        raise HTTPException(status_code=400, detail="ملف ZIP غير صالح")
+    except Exception as e:
+        logger.error(f"خطأ أثناء الاستيراد: {e}")
+        db.delete(project)
+        db.commit()
+        raise HTTPException(status_code=500, detail=f"فشل الاستيراد: {str(e)}")
+
 # ===== تقديم الواجهة =====
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def read_index():
-    """تقديم الصفحة الرئيسية."""
     logger.debug("تقديم index.html")
     return FileResponse("index.html")

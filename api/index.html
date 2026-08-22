@@ -79,6 +79,9 @@
                 <div class="repo-actions">
                     <button id="addFileBtnRepo">+ ملف</button>
                     <button id="addFolderBtnRepo">+ مجلد</button>
+                    <button id="exportBtn" title="تصدير المشروع">Export</button>
+                    <button id="importBtn" title="استيراد مشروع">Import</button>
+                    <input type="file" id="importFileInput" accept=".zip" style="display:none;">
                 </div>
             </div>
 
@@ -94,7 +97,6 @@
             <div class="content-area" id="contentArea">
                 <!-- لوحة Code -->
                 <div id="codePanel" class="panel-content active">
-                    <!-- جزء مستعرض الملفات -->
                     <div id="codeFileExplorer">
                         <div class="code-panel-header">
                             <div class="breadcrumb" id="codeBreadcrumb"></div>
@@ -102,7 +104,6 @@
                         <div class="code-panel-list" id="codeFileList"></div>
                     </div>
 
-                    <!-- جزء المحرر (يظهر داخل Code عند فتح ملف) -->
                     <div id="editorView" style="display:none;">
                         <div class="breadcrumb" id="breadcrumb">
                             <span class="breadcrumb-item" id="breadcrumbUser">مستخدم</span>
@@ -180,7 +181,7 @@
                             </div>
                             <div class="unit-card" onclick="showUnitDescription('rf')">
                                 <h4>Register File</h4>
-                                <p>ملف السجلات – 16 سجلًا عامًا.</p>
+                                <p>ملف السجلات – 32 سجلًا عامًا.</p>
                             </div>
                             <div class="unit-card" onclick="showUnitDescription('alu')">
                                 <h4>ALU</h4>
@@ -220,6 +221,7 @@
     <script src="/static/js/editor.js"></script>
     <script src="/static/js/simulation.js"></script>
     <script src="/static/js/splitters.js"></script>
+    <script src="/static/js/exportImport.js"></script>
     <script src="/static/js/main.js"></script>
 </body>
 </html>

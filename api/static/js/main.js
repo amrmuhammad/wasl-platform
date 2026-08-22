@@ -59,10 +59,21 @@ async function init() {
     document.getElementById('backToCodeBtn').addEventListener('click', backToCode);
     document.getElementById('repoUser').addEventListener('click', () => showSidebarTab('projects'));
 
+    // أزرار التصدير والاستيراد
+    document.getElementById('exportBtn').addEventListener('click', exportProject);
+    document.getElementById('importBtn').addEventListener('click', triggerImport);
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            importProject(e.target.files[0]);
+        }
+    });
+
+    // ربط تبويبات اللوحات
     document.querySelectorAll('.content-tab').forEach(tab => {
         tab.addEventListener('click', () => switchContentTab(tab.dataset.panel));
     });
 
+    // تهيئة مقابض السحب
     initVerticalSplitter();
     initBottomSplitter();
     initResultsWaveSplitter();
@@ -71,7 +82,7 @@ async function init() {
     window.addEventListener('beforeunload', () => {
         console.log('[Main] حدث beforeunload: حفظ قبل مغادرة الصفحة');
         saveCurrentFile();
-        saveCurrentProject(true, true); // keepalive = true
+        saveCurrentProject(true, true);
     });
 
     document.addEventListener('visibilitychange', () => {
