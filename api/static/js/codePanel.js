@@ -1,7 +1,8 @@
-// codePanel.js - لوحة Code وSchematic
+// codePanel.js - لوحة Code وSchematic وAnimation
 
 const codePanel = document.getElementById('codePanel');
 const schematicPanel = document.getElementById('schematicPanel');
+const animationPanel = document.getElementById('animationPanel'); // جديد
 const issuesPanel = document.getElementById('issuesPanel');
 const pullsPanel = document.getElementById('pullsPanel');
 const codeBreadcrumb = document.getElementById('codeBreadcrumb');
@@ -10,9 +11,6 @@ const contentTabs = document.querySelectorAll('.content-tab');
 const codeFileExplorer = document.getElementById('codeFileExplorer');
 const editorView = document.getElementById('editorView');
 
-/**
- * عرض ملفات ومجلدات لوحة Code بناءً على المسار الحالي
- */
 function renderCodePanel() {
     const project = window.state.openProjects[window.state.currentProjectId];
     if (!project) return;
@@ -20,7 +18,6 @@ function renderCodePanel() {
     codeBreadcrumb.innerHTML = '';
     codeFileList.innerHTML = '';
 
-    // شريط المسار يبدأ باسم المشروع
     const bc = document.createElement('div');
     bc.className = 'breadcrumb';
     bc.innerHTML = `<span class="breadcrumb-item" onclick="codeNavigate('')">${project.name}</span>`;
@@ -78,9 +75,6 @@ function codeNavigate(path) {
     renderCodePanel();
 }
 
-/**
- * فتح ملف من لوحة Code (يظهر المحرر)
- */
 function openFileFromCode(fileId) {
     console.log(`[CodePanel] فتح الملف ${fileId} في المحرر`);
     openFileInTab(fileId);
@@ -88,21 +82,15 @@ function openFileFromCode(fileId) {
     editorView.style.display = 'flex';
 }
 
-/**
- * الرجوع من المحرر إلى لوحة Code (حفظ تلقائي)
- */
 function backToCode() {
     console.log('[CodePanel] الرجوع إلى لوحة Code');
     saveCurrentFile();
-    scheduleAutoSave(); // حفظ تلقائي عند الرجوع
+    scheduleAutoSave();
     editorView.style.display = 'none';
     codeFileExplorer.style.display = 'flex';
     renderCodePanel();
 }
 
-/**
- * تبديل اللوحات (Code, Schematic, Issues, Pull Requests)
- */
 function switchContentTab(panelId) {
     console.log(`[CodePanel] التبديل إلى لوحة: ${panelId}`);
     const panels = document.querySelectorAll('.panel-content');
@@ -111,6 +99,7 @@ function switchContentTab(panelId) {
     const panelMap = {
         code: codePanel,
         schematic: schematicPanel,
+        animation: animationPanel, // جديد
         issues: issuesPanel,
         pulls: pullsPanel
     };
@@ -127,6 +116,13 @@ function switchContentTab(panelId) {
         codeFileExplorer.style.display = 'flex';
         editorView.style.display = 'none';
         renderCodePanel();
+    } else if (panelId === 'animation') {
+        // إذا كانت بيانات VCD متوفرة، قم بتهيئة الحركة
+        if (window.state.lastVcdData) {
+            initAnimation(window.state.lastVcdData);
+        } else {
+            console.warn('[CodePanel] لا توجد بيانات VCD بعد، قم بتشغيل المحاكاة أولاً');
+        }
     }
 }
 
@@ -134,7 +130,7 @@ function showUnitDescription(unitId) {
     const descriptions = {
         pc: 'PC (Program Counter) – يحمل عنوان التعليمات الحالية، يزداد بـ 4 بعد كل تعليمة.',
         imem: 'Instruction Memory – تخزن التعليمات، تُقرأ عند كل دورة ساعة.',
-        rf: 'Register File – 16 سجلًا (R0-R15)، قراءة غير متزامنة وكتابة على الحافة الصاعدة.',
+        rf: 'Register File – 32 سجلًا (R0-R31)، قراءة غير متزامنة وكتابة على الحافة الصاعدة.',
         alu: 'ALU – ينفذ العمليات الحسابية (add, sub) والمنطقية (and, or, xor, slt) ويمد إشارة zero.',
         dmem: 'Data Memory – تُستخدم لعمليات القراءة والكتابة للبيانات.',
         ctrl: 'Control Unit – تولد إشارات التحكم بناءً على opcode وfunct.'

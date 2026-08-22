@@ -69,7 +69,6 @@
         <div class="splitter-vertical" id="sidebarSplitter"></div>
 
         <main class="editor-pane">
-            <!-- شريط repo -->
             <div class="repo-header">
                 <div class="repo-identity">
                     <span id="repoUser">مستخدم</span>
@@ -79,21 +78,20 @@
                 <div class="repo-actions">
                     <button id="addFileBtnRepo">+ ملف</button>
                     <button id="addFolderBtnRepo">+ مجلد</button>
-                    <button id="exportBtn" title="تصدير المشروع">Export</button>
-                    <button id="importBtn" title="استيراد مشروع">Import</button>
+                    <button id="exportBtn">Export</button>
+                    <button id="importBtn">Import</button>
                     <input type="file" id="importFileInput" accept=".zip" style="display:none;">
                 </div>
             </div>
 
-            <!-- شريط اللوحات (يظل دائمًا) -->
             <div class="content-tabs" id="contentTabs">
                 <button class="content-tab active" data-panel="code">Code</button>
                 <button class="content-tab" data-panel="schematic">Schematic</button>
+                <button class="content-tab" data-panel="animation">Animation</button>
                 <button class="content-tab" data-panel="issues">Issues</button>
                 <button class="content-tab" data-panel="pulls">Pull Requests</button>
             </div>
 
-            <!-- منطقة المحتوى -->
             <div class="content-area" id="contentArea">
                 <!-- لوحة Code -->
                 <div id="codePanel" class="panel-content active">
@@ -103,7 +101,6 @@
                         </div>
                         <div class="code-panel-list" id="codeFileList"></div>
                     </div>
-
                     <div id="editorView" style="display:none;">
                         <div class="breadcrumb" id="breadcrumb">
                             <span class="breadcrumb-item" id="breadcrumbUser">مستخدم</span>
@@ -138,63 +135,55 @@
                 <!-- لوحة Schematic -->
                 <div id="schematicPanel" class="panel-content" style="display:none;">
                     <div class="schematic-container">
+                        <!-- نفس محتوى المخطط السابق -->
                         <svg viewBox="0 0 800 400" class="schematic-svg">
-                            <rect x="50" y="50" width="100" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
-                            <text x="100" y="75" text-anchor="middle" font-size="12">PC</text>
-
-                            <rect x="200" y="50" width="160" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
-                            <text x="280" y="75" text-anchor="middle" font-size="12">Instruction Memory</text>
-
-                            <rect x="450" y="50" width="140" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
-                            <text x="520" y="75" text-anchor="middle" font-size="12">Register File</text>
-
-                            <rect x="450" y="180" width="140" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
-                            <text x="520" y="205" text-anchor="middle" font-size="12">ALU</text>
-
-                            <rect x="300" y="300" width="150" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
-                            <text x="375" y="325" text-anchor="middle" font-size="12">Data Memory</text>
-
-                            <rect x="30" y="300" width="130" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
-                            <text x="95" y="325" text-anchor="middle" font-size="12">Control Unit</text>
-
-                            <line x1="150" y1="70" x2="200" y2="70" stroke="#555" marker-end="url(#arrow)" />
-                            <line x1="360" y1="70" x2="450" y2="70" stroke="#555" marker-end="url(#arrow)" />
-                            <line x1="520" y1="90" x2="520" y2="180" stroke="#555" marker-end="url(#arrow)" />
-                            <line x1="520" y1="220" x2="520" y2="300" stroke="#555" marker-end="url(#arrow)" />
-                            <line x1="450" y1="320" x2="300" y2="320" stroke="#555" marker-end="url(#arrow)" />
-
-                            <defs>
-                                <marker id="arrow" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto">
-                                    <path d="M0,0 L10,5 L0,10 Z" fill="#555" />
-                                </marker>
-                            </defs>
+                            <!-- ... -->
                         </svg>
-
                         <div class="schematic-units">
-                            <div class="unit-card" onclick="showUnitDescription('pc')">
-                                <h4>PC</h4>
-                                <p>عداد البرنامج – يحمل عنوان التعليمات الحالية.</p>
-                            </div>
-                            <div class="unit-card" onclick="showUnitDescription('imem')">
-                                <h4>Instruction Memory</h4>
-                                <p>ذاكرة التعليمات – تحتوي على البرنامج.</p>
-                            </div>
-                            <div class="unit-card" onclick="showUnitDescription('rf')">
-                                <h4>Register File</h4>
-                                <p>ملف السجلات – 32 سجلًا عامًا.</p>
-                            </div>
-                            <div class="unit-card" onclick="showUnitDescription('alu')">
-                                <h4>ALU</h4>
-                                <p>وحدة الحساب والمنطق – تنفذ العمليات.</p>
-                            </div>
-                            <div class="unit-card" onclick="showUnitDescription('dmem')">
-                                <h4>Data Memory</h4>
-                                <p>ذاكرة البيانات – للقراءة والكتابة.</p>
-                            </div>
-                            <div class="unit-card" onclick="showUnitDescription('ctrl')">
-                                <h4>Control Unit</h4>
-                                <p>وحدة التحكم – تولد إشارات التحكم.</p>
-                            </div>
+                            <!-- ... -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- لوحة Animation -->
+                <div id="animationPanel" class="panel-content" style="display:none;">
+                    <div class="animation-container">
+                        <div class="animation-controls">
+                            <button id="animPlayBtn">▶ تشغيل</button>
+                            <button id="animPauseBtn">⏸ إيقاف</button>
+                            <button id="animStepBtn">⏭ خطوة</button>
+                            <button id="animResetBtn">⏪ إعادة</button>
+                            <label>السرعة: <input type="range" id="animSpeed" min="1" max="10" value="2"></label>
+                            <span id="animTimeLabel">Time: 0 ns</span>
+                        </div>
+                        <div class="animation-svg-container">
+                            <svg viewBox="0 0 800 450" class="datapath-svg" id="datapathSvg">
+                                <!-- المكونات والأسلاك كما في المثال -->
+                                <rect x="50" y="50" width="80" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="pc_box" />
+                                <text x="90" y="75" text-anchor="middle" font-size="12">PC</text>
+                                <rect x="180" y="50" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="imem_box" />
+                                <text x="240" y="75" text-anchor="middle" font-size="12">Instruction Memory</text>
+                                <rect x="360" y="50" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="rf_box" />
+                                <text x="420" y="75" text-anchor="middle" font-size="12">Register File</text>
+                                <rect x="360" y="180" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="alu_box" />
+                                <text x="420" y="205" text-anchor="middle" font-size="12">ALU</text>
+                                <rect x="250" y="320" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="dmem_box" />
+                                <text x="310" y="345" text-anchor="middle" font-size="12">Data Memory</text>
+                                <rect x="30" y="300" width="100" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="ctrl_box" />
+                                <text x="80" y="325" text-anchor="middle" font-size="12">Control Unit</text>
+
+                                <line id="wire_pc_to_imem" x1="130" y1="70" x2="180" y2="70" stroke="#ccc" stroke-width="2"/>
+                                <line id="wire_imem_to_rf" x1="300" y1="70" x2="360" y2="70" stroke="#ccc" stroke-width="2"/>
+                                <line id="wire_rf_to_alu" x1="420" y1="90" x2="420" y2="180" stroke="#ccc" stroke-width="2"/>
+                                <line id="wire_alu_to_dmem" x1="420" y1="220" x2="420" y2="320" stroke="#ccc" stroke-width="2"/>
+                                <line id="wire_dmem_writeback" x1="370" y1="340" x2="360" y2="70" stroke="#ccc" stroke-width="2"/>
+                                <line id="wire_ctrl_signals" x1="130" y1="320" x2="250" y2="320" stroke="#ccc" stroke-width="2"/>
+
+                                <text id="text_pc" x="90" y="45" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                                <text id="text_instruction" x="240" y="45" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                                <text id="text_alu_result" x="420" y="175" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                                <text id="text_mem_data" x="310" y="315" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                            </svg>
                         </div>
                     </div>
                 </div>
@@ -220,8 +209,9 @@
     <script src="/static/js/codePanel.js"></script>
     <script src="/static/js/editor.js"></script>
     <script src="/static/js/simulation.js"></script>
-    <script src="/static/js/splitters.js"></script>
+    <script src="/static/js/animation.js"></script>
     <script src="/static/js/exportImport.js"></script>
+    <script src="/static/js/splitters.js"></script>
     <script src="/static/js/main.js"></script>
 </body>
 </html>

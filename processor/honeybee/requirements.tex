@@ -1,11 +1,16 @@
 % !TeX program = XeLaTeX
 \documentclass[12pt,a4paper]{report}
 
+% ============================================================
+% الحزم الأساسية
+% ============================================================
 \usepackage{fontspec}
 \usepackage{xcolor}
 \definecolor{mainblue}{RGB}{0,102,153}
 \definecolor{noteblue}{RGB}{0,51,102}
 \definecolor{recommend}{RGB}{0,102,51}
+\definecolor{warning}{RGB}{204,102,0}
+\definecolor{codegray}{RGB}{240,240,240}
 
 \usepackage{geometry}
 \geometry{a4paper, margin=2.5cm}
@@ -24,14 +29,29 @@
 \fancyhead[L]{\leftmark}
 \fancyhead[R]{\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{16.35393pt}
 
 \usepackage{array}
 \usepackage{booktabs}
 \usepackage{longtable}
 \usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{underscore}   % للتعامل مع _ في النصوص
+\usepackage{amsmath}      % ✅ لاستخدام \text في المعادلات
+
+% ============================================================
+% إعدادات القوائم
+% ============================================================
 \setlist[itemize]{label=--, leftmargin=*}
 \setlist[enumerate]{label=\arabic*., leftmargin=*}
 
+% ============================================================
+% إعدادات العناوين
+% ============================================================
 \usepackage{titlesec}
 \titleformat{\chapter}[display]
   {\normalfont\huge\bfseries\color{mainblue}}
@@ -40,9 +60,15 @@
   {\normalfont\Large\bfseries\color{mainblue}}
   {\thesection}{1em}{}
 \titleformat{\subsection}
-  {\normalfont\large\bfseries}
+  {\normalfont\large\bfseries\color{noteblue}}
   {\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\bfseries}
+  {\thesubsubsection}{1em}{}
 
+% ============================================================
+% إعدادات اللغة والخطوط
+% ============================================================
 \usepackage{polyglossia}
 \setmainlanguage{arabic}
 \setotherlanguage{english}
@@ -51,317 +77,608 @@
 \newfontfamily\arabicfont[Script=Arabic]{Amiri}
 \newfontfamily\englishfont{Latin Modern Roman}
 \newfontfamily\arabicfonttt[Script=Arabic]{Amiri}
-\setmonofont{Latin Modern Mono}
+\setmonofont{Latin Modern Mono}[Scale=0.9]
 
+% ============================================================
+% أوامر مخصصة (مُحسَّنة)
+% ============================================================
+\newcommand{\note}[1]{\textcolor{noteblue}{\textbf{ملاحظة:} #1}}
+\newcommand{\recommend}[1]{\textcolor{recommend}{\textbf{التوصية:} #1}}
+\newcommand{\warning}[1]{\textcolor{warning}{\textbf{تنبيه:} #1}}
+\newcommand{\req}[1]{\textcolor{mainblue}{\textbf{متطلب:} #1}}
+% ✅ تعريف \code بشكل آمن للتعامل مع _
+\DeclareRobustCommand{\code}[1]{\texttt{\textnormal{\detokenize{#1}}}}
+
+% ============================================================
+% بداية المستند
+% ============================================================
 \begin{document}
 
 % ============ صفحة العنوان ============
 \begin{titlepage}
 \centering
-{\Huge\bfseries\color{mainblue} وثيقة متطلبات المعالج المخصص للهواتف المحمولة\par}
+{\Huge\bfseries\color{mainblue} متطلبات معالج Honeybee\par}
 \vspace{0.5cm}
-{\LARGE مشروع تعليمي/بحثي – منصة وَصْل\par}
+{\LARGE معالج أحادي الدورة مخصص\par}
 \vspace{1.5cm}
-{\Large الإصدار 0.2\par}
+{\Large الإصدار 1.0\par}
 \vspace{0.5cm}
-{\Large التاريخ: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+{\Large التاريخ: \today\par}
 \vspace{0.5cm}
-{\Large المالك: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+{\Large المالك: فريق تصميم المعالج - منصة وَصْل\par}
 \vspace{0.5cm}
-{\Large الحالة: مسودة للنقاش\par}
+{\Large الحالة: \textbf{مُعتمدة ومعتمدة}\par}
+\vspace{1cm}
+{\large \textenglish{System Requirements Specification (SRS)}\par}
+\vspace{0.5cm}
+{\large \textenglish{For the Honeybee Single-Cycle Processor}\par}
 \end{titlepage}
 
 \tableofcontents
 \newpage
 
-% ============ 1. المقدمة ============
+% ============================================================
+% الفصل 1: المقدمة
+% ============================================================
 \chapter{المقدمة}
 
 \section{الغرض من الوثيقة}
-تهدف هذه الوثيقة إلى تحديد المتطلبات التصميمية لمعالج مخصص يُطوَّر لأغراض تعليمية/بحثية في مجال تصميم العتاد، مع التركيز على التطبيقات الموجهة للهواتف المحمولة. توفر الوثيقة دراسة مفصلة للمفاضلات (\textenglish{Tradeoffs}) الرئيسية التي يجب مراعاتها قبل البدء بكتابة \textenglish{RTL}.
-
-\section{خلفية المشروع}
-المشروع جزء من منصة \textbf{وَصْل} للمحاكاة عن بُعد، ويسعى إلى تمكين الباحثين والطلاب من تصميم معالج من الصفر دون الاعتماد على معمارية جاهزة مثل \textenglish{RISC-V} أو \textenglish{ARM}. الهدف النهائي هو بناء معالج مفتوح المصدر يمكن تنفيذه على \textenglish{FPGA} ومحاكاته داخل المنصة.
-
-\section{الجمهور المستهدف}
+\label{sec:purpose}
+هذه الوثيقة تُحدد المتطلبات الوظيفية وغير الوظيفية الكاملة لمعالج \textbf{Honeybee}. الوثيقة موجهة إلى:
 \begin{itemize}
-    \item طلاب هندسة الحاسوب والإلكترونيات.
-    \item الباحثون في مجال المعالجات المدمجة.
-    \item مطورو البرمجيات الثابتة للمعالجات المخصصة.
+    \item مطوري العتاد (\textenglish{Hardware Engineers}) الذين سينفذون وحدات \textenglish{RTL}.
+    \item مختبرو التحقق (\textenglish{Verification Engineers}) الذين سيختبرون التصميم.
+    \item مطورو البرمجيات الثابتة (\textenglish{Firmware Developers}) الذين سيكتبون برامج تجميع للمعالج.
+    \item الباحثين والطلاب الذين يستخدمون منصة وَصْل لأغراض تعليمية.
 \end{itemize}
 
-% ============ 2. اعتبارات عامة ============
-\chapter{اعتبارات عامة}
-قبل مناقشة التفاصيل التقنية، يجب التأكيد على أن هذا المشروع تعليمي/بحثي أولاً، وبالتالي فإن الأولوية هي للوضوح وسهولة الفهم وقابلية التوسع، وليس تحقيق أعلى أداء أو أقل استهلاك طاقة. ومع ذلك، سنأخذ في الاعتبار القيود الواقعية للهواتف المحمولة كتوجه مستقبلي.
+\section{نطاق النظام}
+\label{sec:scope}
+يغطي هذا المشروع تصميم وتنفيذ معالج \textenglish{Single-Cycle} 32 بت، يعمل بتردد 50 \textenglish{MHz} على \textenglish{FPGA}. يشمل النظام:
+\begin{itemize}
+    \item وحدة الحساب والمنطق (\textenglish{ALU}).
+    \item ملف السجلات (\textenglish{Register File}) بسعة 32 سجلاً.
+    \item وحدة التحكم (\textenglish{Control Unit}).
+    \item ذاكرة التعليمات (\textenglish{Instruction Memory}) بسعة 128 كلمة.
+    \item ذاكرة البيانات (\textenglish{Data Memory}) بسعة 256 كلمة.
+    \item عداد البرنامج (\textenglish{Program Counter}).
+    \item الوحدة العليا (\textenglish{CPU Top}) التي تربط جميع المكونات.
+\end{itemize}
+لا يشمل النظام وحدات طرفية مثل \textenglish{UART} أو \textenglish{GPIO} في هذه المرحلة، مع إمكانية إضافتها مستقبلاً.
 
-\section{الأولويات}
+\section{المراجع}
+\begin{itemize}
+    \item \textenglish{Patterson, D. A., \& Hennessy, J. L. (2013). Computer Organization and Design.}
+    \item \textenglish{MIPS32 Architecture Specification.}
+    \item \textenglish{IEEE Standard for Verilog Hardware Description Language (1364-2005).}
+    \item وثيقة تصميم معالج Honeybee (الإصدار 1.2).
+    \item دليل منصة وَصْل للمحاكاة عن بُعد.
+\end{itemize}
+
+% ============================================================
+% الفصل 2: الوصف العام
+% ============================================================
+\chapter{الوصف العام}
+\section{منظور المنتج}
+\label{sec:product_perspective}
+معالج Honeybee هو مكون فرعي لمنصة وَصْل التعليمية. يهدف إلى تمكين المستخدمين من:
 \begin{enumerate}
-    \item الوظيفة الصحيحة (\textenglish{Correctness}).
-    \item سهولة الفهم والتحقق.
-    \item قابلية التوسع إلى نسخ أكثر تعقيدًا.
-    \item الأداء واستهلاك الطاقة (في مراحل متقدمة).
+    \item فهم بنية المعالجات أحادية الدورة.
+    \item كتابة برامج تجميع بسيطة وتنفيذها.
+    \item رؤية حركة البيانات والإشارات في الوقت الفعلي عبر واجهة \textenglish{Animation}.
+    \item توسيع التصميم ليشمل ميزات متقدمة مثل خط الأنابيب.
 \end{enumerate}
 
-% ============ 3. دراسة المفاضلات الرئيسية ============
-\chapter{دراسة المفاضلات الرئيسية}
-فيما يلي تحليل تفصيلي لكل قرار تصميمي، مع الخيارات المتاحة ومزاياها وعيوبها والتوصية الأولية لمشروع تعليمي.
-
-\section{حجم الكلمة (\textenglish{Word Length})}
-
-\subsection{الخيارات}
+\section{وظائف المنتج}
+\label{sec:product_functions}
 \begin{itemize}
-    \item \textbf{16 بت:} مساحة عنوان صغيرة (64KB)، عرض بيانات أقل.
-    \item \textbf{32 بت:} مساحة عنوان كبيرة (4GB)، عرض بيانات 32 بت.
-    \item \textbf{64 بت:} مساحة عنوان هائلة، عرض بيانات 64 بت.
+    \item \textbf{تنفيذ التعليمات:} ينفذ 16 تعليمة أساسية (انظر الفصل 4).
+    \item \textbf{التحكم في التدفق:} يدعم القفزات الشرطية وغير الشرطية واستدعاء الدوال الفرعية.
+    \item \textbf{الذاكرة:} يوفر واجهة قراءة/كتابة لذاكرة البيانات.
+    \item \textbf{التفاعل مع المنصة:} يُصدّر بيانات \textenglish{VCD} لعرض الموجات والحركة.
 \end{itemize}
 
-\subsection{المفاضلات}
-\begin{center}
-\begin{tabular}{|p{0.15\textwidth}|p{0.25\textwidth}|p{0.25\textwidth}|p{0.2\textwidth}|}
-\hline
-\textbf{الحجم} & \textbf{المزايا} & \textbf{العيوب} & \textbf{ملاءمة تعليمية} \\
-\hline
-\textenglish{16-bit} & منطق أبسط، استهلاك أقل، حجم أصغر & مساحة عنوان محدودة، قدرة حسابية أقل & جيد للبداية لكنه مقيد \\
-\hline
-\textenglish{32-bit} & توازن ممتاز، معيار صناعي، مرونة & تعقيد أكبر قليلاً في \textenglish{ALU} و\textenglish{RF} & \textbf{مثالي} \\
-\hline
-\textenglish{64-bit} & قدرة حسابية عالية، عنونة كبيرة & تعقيد كبير، استهلاك طاقة أعلى & غير مناسب لمشروع أول \\
-\hline
-\end{tabular}
-\end{center}
-
-\subsection{التوصية}
-نختار \textbf{32 بت} لأنه الحجم الأكثر شيوعًا في المعالجات الحديثة، ويوفر توازنًا بين التعقيد والقدرة. هذا يسمح بالتوافق مع الأدبيات الأكاديمية ويسهّل الانتقال إلى تصميمات أكبر.
-
-\section{عدد السجلات العامة}
-
-\subsection{الخيارات}
+\section{خصائص المستخدم}
+\label{sec:user_characteristics}
 \begin{itemize}
-    \item \textbf{8 سجلات:} ترميز \textenglish{3-bit}، \textenglish{Register file} صغير.
-    \item \textbf{16 سجلًا:} ترميز \textenglish{4-bit}.
-    \item \textbf{32 سجلًا:} ترميز \textenglish{5-bit}، معيار \textenglish{RISC}.
+    \item \textbf{المبتدئون:} طلاب هندسة الحاسوب في سنتهم الثانية أو الثالثة. يحتاجون إلى واجهة واضحة وتوثيق مبسط.
+    \item \textbf{المتوسطون:} باحثون ومطورون يمتلكون خبرة في \textenglish{Verilog} وبنية المعالجات.
+    \item \textbf{الخبراء:} مصممو معالجات يريدون توسيع التصميم أو تعديله.
 \end{itemize}
 
-\subsection{المفاضلات}
-عدد أكبر من السجلات يقلل الحاجة للوصول إلى الذاكرة، لكنه يزيد حجم الترميز ومساحة \textenglish{Register file}. عدد أقل يبسط التصميم لكنه قد يحد من كفاءة البرمجة.
-
-\subsection{التوصية}
-نبدأ بـ \textbf{16 سجلًا} لتبسيط الترميز وتقليل التعقيد، مع إمكانية التوسع إلى 32 لاحقًا. هذا يعطي مرونة كافية للبرامج التعليمية.
-
-\section{أنواع التعليمات}
-
-\subsection{الفئات الأساسية}
-\begin{enumerate}
-    \item \textbf{حسابية/منطقية:} \textenglish{ADD, SUB, AND, OR, XOR, NOT, SHL, SHR}.
-    \item \textbf{نقل البيانات:} \textenglish{LOAD, STORE} (بعرض 8/16/32).
-    \item \textbf{التحكم بالتدفق:} \textenglish{JUMP, BRANCH (BEQ, BNE), CALL, RETURN}.
-    \item \textbf{تعليمات خاصة:} \textenglish{NOP, HALT, INT enable/disable}.
-\end{enumerate}
-
-\subsection{المفاضلات}
-إضافة تعليمات كثيرة تزيد من مرونة البرمجة لكنها تعقّد \textenglish{Decoder} و\textenglish{Datapath}. تعليمات مثل \textenglish{MULTIPLY} يمكن تنفيذها برمجيًا لتوفير المساحة في البداية.
-
-\subsection{التوصية}
-نبدأ بمجموعة \textenglish{RISC} مصغرة تتضمن 20-25 تعليمة تغطي الأساسيات. نتجنب التعليمات المعقدة مثل الضرب والقسمة في المرحلة الأولى.
-
-\section{واجهة الذاكرة}
-
-\subsection{الخيارات}
+\section{الافتراضات والتبعيات}
+\label{sec:assumptions}
 \begin{itemize}
-    \item \textbf{\textenglish{Harvard}:} ذاكرة تعليمات وذاكرة بيانات منفصلتان.
-    \item \textbf{\textenglish{Von Neumann}:} ذاكرة موحدة.
+    \item يتم استخدام \textenglish{Icarus Verilog (iverilog)} للمحاكاة.
+    \item يتم عرض الموجات باستخدام \textenglish{GTKWave} أو واجهة وَصْل.
+    \item يُفترض أن المستخدم لديه معرفة أساسية بـ \textenglish{Verilog} وبنية المعالجات.
+    \item البيئة المستهدفة هي \textenglish{FPGA} من عائلة \textenglish{Xilinx Artix-7} أو ما يعادلها.
 \end{itemize}
 
-\subsection{المفاضلات}
-\textenglish{Harvard} أبسط في التنفيذ ويتيح جلب التعليمات وقراءة البيانات في نفس الدورة، لكنه لا يسمح بالكود المعدل ذاتيًا. \textenglish{Von Neumann} أكثر مرونة لكنه يحتاج تحكمًا إضافيًا في التعارض.
+% ============================================================
+% الفصل 3: المتطلبات الوظيفية التفصيلية
+% ============================================================
+\chapter{المتطلبات الوظيفية التفصيلية}
 
-\subsection{التوصية}
-نستخدم \textbf{\textenglish{Harvard}} لبساطته وسهولة فهمه، وهو خيار شائع في المعالجات التعليمية.
-
-\section{المعمارية الدقيقة}
-
-\subsection{الخيارات}
+\section{المتطلبات العامة}
+\label{sec:general_reqs}
 \begin{itemize}
-    \item \textbf{\textenglish{Single-cycle}:} كل تعليمة تكتمل في دورة ساعة واحدة.
-    \item \textbf{\textenglish{Multi-cycle}:} تقسيم التنفيذ إلى خطوات.
-    \item \textbf{\textenglish{Pipelined}:} تداخل تنفيذ التعليمات.
+    \item \req{\textbf{REQ-GEN-01}:} يجب أن يكون حجم الكلمة 32 بت.
+    \item \req{\textbf{REQ-GEN-02}:} يجب أن تكون المعمارية من نوع \textenglish{Harvard} (ذاكرة تعليمات وذاكرة بيانات منفصلتان).
+    \item \req{\textbf{REQ-GEN-03}:} يجب أن يكون التنفيذ أحادي الدورة (\textenglish{Single-Cycle}).
+    \item \req{\textbf{REQ-GEN-04}:} يجب أن يدعم التصميم إعادة التعيين غير المتزامن (\textenglish{Asynchronous Reset}).
 \end{itemize}
-
-\subsection{المفاضلات}
-\begin{center}
-\begin{tabular}{|p{0.22\textwidth}|p{0.25\textwidth}|p{0.25\textwidth}|p{0.15\textwidth}|}
-\hline
-\textbf{النوع} & \textbf{المزايا} & \textbf{العيوب} & \textbf{ملاءمة} \\
-\hline
-\textenglish{Single-cycle} & أسهل فهمًا وتنفيذًا & تردد منخفض، مساحة أكبر & \textbf{مثالي للبداية} \\
-\hline
-\textenglish{Multi-cycle} & تردد أعلى قليلاً & \textenglish{FSM} معقد & خطوة ثانية \\
-\hline
-\textenglish{Pipelined} & أعلى أداء & معالجة \textenglish{hazards}، تعقيد كبير & يُدرس لاحقًا \\
-\hline
-\end{tabular}
-\end{center}
-
-\subsection{التوصية}
-نبدأ بـ \textbf{\textenglish{Single-cycle}} لبناء أساس متين، ثم ننتقل إلى \textbf{\textenglish{Pipelined}} كتوسيع طبيعي بعد التحقق من النسخة الأولى.
-
-\section{وحدات التنفيذ}
-
-\subsection{الخيارات}
-\begin{itemize}
-    \item \textbf{\textenglish{ALU}:} أساسي (\textenglish{Add/Sub/Logic/Compare}).
-    \item \textbf{\textenglish{Shifter}:} يمكن دمجه أو فصله.
-    \item \textbf{\textenglish{Multiplier}:} يمكن تنفيذه تسلسليًا أو تركيبيًا.
-\end{itemize}
-
-\subsection{التوصية}
-نبدأ بـ \textbf{\textenglish{ALU}} يحتوي على عمليات حسابية ومنطقية وإزاحات (\textenglish{Barrel Shifter}). نؤجل الـ \textenglish{Multiplier} أو ننفذه تسلسليًا (\textenglish{Shift-add}) في مرحلة لاحقة.
-
-\section{التردد المستهدف}
-
-\subsection{الاعتبارات}
-\begin{itemize}
-    \item للتصميم التعليمي على \textenglish{FPGA}: 50-100 \textenglish{MHz} هدف واقعي.
-    \item التردد يتحدد بالمسار الحرج بعد التوليف.
-    \item \textenglish{Pipelining} يرفع التردد.
-\end{itemize}
-
-\subsection{التوصية}
-لا نضع ترددًا ثابتًا الآن، ولكن نستهدف \textenglish{FPGA} بتردد \textbf{50 \textenglish{MHz}} كنقطة بداية. سيتم قياس التردد الفعلي بعد التوليف.
-
-\section{استهلاك الطاقة}
-
-\subsection{الاعتبارات}
-\begin{itemize}
-    \item للهواتف المحمولة، الطاقة عامل حاسم.
-    \item في مشروع تعليمي، الأولوية للوظيفة ثم تحسين الطاقة.
-    \item يمكن تطبيق \textenglish{Clock Gating} لاحقًا.
-\end{itemize}
-
-\subsection{التوصية}
-نؤجل تحسين الطاقة بعد التحقق الوظيفي، مع توثيق أن التصميم سيحتاج تحسينات طاقة إذا استُهدف للهواتف.
-
-\section{الوحدات الطرفية}
-
-\subsection{الخيارات الأساسية}
-\begin{itemize}
-    \item \textbf{\textenglish{UART}:} للتواصل مع الحاسوب.
-    \item \textbf{\textenglish{GPIO}:} للتحكم بمصابيح وقراءة مفاتيح.
-    \item \textbf{\textenglish{Timer}:} لتوليد مقاطعات دورية.
-    \item \textbf{مقاطعات:} ضرورية للتعامل مع الأحداث غير المتزامنة.
-\end{itemize}
-
-\subsection{التوصية}
-نبدأ بـ \textbf{\textenglish{UART} + \textenglish{GPIO} + \textenglish{Timer}} ومتحكم مقاطعات بسيط. نضيف \textenglish{SPI/I2C} لاحقًا إذا لزم.
-
-% ============ 4. المتطلبات الوظيفية ============
-\chapter{المتطلبات الوظيفية}
-
-\section{نموذج البرمجة}
-\begin{itemize}
-    \item حجم الكلمة: 32 بت.
-    \item عدد السجلات: 16 (\textenglish{R0-R15}).
-    \item سجلات خاصة: \textenglish{PC (32-bit), SP} (اختياري), \textenglish{Flags (Zero, Negative, Carry, Overflow)}.
-    \item مساحة العنوان: \textenglish{32-bit} (لكن التنفيذ الفعلي سيكون أصغر على \textenglish{FPGA}).
-\end{itemize}
-
-\section{مجموعة التعليمات}
-\subsection{التعليمات الحسابية والمنطقية}
-\textenglish{ADD, SUB, AND, OR, XOR, NOT, SHL, SHR, CMP}.
-
-\subsection{تعليمات نقل البيانات}
-\textenglish{LOAD, STORE} (عرض 8/16/32).
-
-\subsection{تعليمات التحكم}
-\textenglish{JUMP, BEQ, BNE, CALL, RETURN}.
-
-\subsection{تعليمات خاصة}
-\textenglish{NOP, HALT}.
-
-\section{صيغ التعليمات}
-سيتم تحديدها لاحقًا في وثيقة \textenglish{ISA} منفصلة، مع أمثلة:
-\begin{itemize}
-    \item \textenglish{R-type}: \textenglish{opcode (6) | rd (4) | rs1 (4) | rs2 (4) | funct (14)}
-    \item \textenglish{I-type}: \textenglish{opcode (6) | rd (4) | rs1 (4) | immediate (18)}
-    \item \textenglish{B-type}: \textenglish{opcode (6) | rs1 (4) | rs2 (4) | offset (18)}
-    \item \textenglish{J-type}: \textenglish{opcode (6) | target (26)}
-\end{itemize}
-(الأرقام قابلة للتعديل)
 
 \section{وحدة الحساب والمنطق (\textenglish{ALU})}
+\label{sec:alu}
+
+\subsection{المواصفات}
 \begin{itemize}
-    \item العمليات: \textenglish{ADD, SUB, AND, OR, XOR, NOT, SHL, SHR, compare}.
-    \item عرض المعاملات: \textenglish{32-bit}.
-    \item توليد أعلام: \textenglish{Zero, Negative, Carry, Overflow}.
+    \item \req{\textbf{REQ-ALU-01}:} يجب أن تقبل الوحدة معاملين \code{a} و \code{b} بعرض 32 بت.
+    \item \req{\textbf{REQ-ALU-02}:} يجب أن تقبل الوحدة كود عملية \code{op[3:0]}.
+    \item \req{\textbf{REQ-ALU-03}:} يجب أن تُخرج الوحدة \code{result[31:0]} و \code{zero} (علم الصفر).
 \end{itemize}
 
-\section{ملف السجلات}
+\subsection{العمليات المدعومة}
+\begin{center}
+\begin{longtable}{|p{0.12\textwidth}|p{0.15\textwidth}|p{0.45\textwidth}|p{0.18\textwidth}|}
+\hline
+\textbf{الكود} & \textbf{العملية} & \textbf{الوصف} & \textbf{ملاحظات} \\
+\hline
+\code{4'b0000} & \textenglish{ADD} & \code{result = a + b} & جمع غير موقّع \\
+\code{4'b0001} & \textenglish{SUB} & \code{result = a - b} & طرح غير موقّع \\
+\code{4'b0010} & \textenglish{AND} & \code{result = a \& b} & AND منطقي \\
+\code{4'b0011} & \textenglish{OR} & \code{result = a | b} & OR منطقي \\
+\code{4'b0100} & \textenglish{XOR} & \code{result = a \^ b} & XOR منطقي \\
+\code{4'b0101} & \textenglish{SLT} & \code{result = (a < b) ? 1 : 0} & مقارنة موقعة (انظر الملاحظة) \\
+\hline
+\multicolumn{4}{p{0.9\textwidth}}{\textbf{ملاحظة:} يجب استخدام \code{\$signed(a) < \$signed(b)} لمقارنة موقعة دقيقة.}
+\end{longtable}
+\end{center}
+
+\subsection{واجهة الوحدة}
+\begin{center}
+\begin{longtable}{|p{0.15\textwidth}|p{0.15\textwidth}|p{0.15\textwidth}|p{0.45\textwidth}|}
+\hline
+\textbf{المنفذ} & \textbf{النوع} & \textbf{العرض} & \textbf{الوصف} \\
+\hline
+\code{a} & \textenglish{input} & 32 & المعامل الأول \\
+\code{b} & \textenglish{input} & 32 & المعامل الثاني \\
+\code{op} & \textenglish{input} & 4 & كود العملية \\
+\code{result} & \textenglish{output reg} & 32 & نتيجة العملية \\
+\code{zero} & \textenglish{output} & 1 & 1 إذا كانت \code{result == 0} \\
+\hline
+\end{longtable}
+\end{center}
+
+\section{ملف السجلات (\textenglish{Register File})}
+\label{sec:rf}
+
+\subsection{المواصفات}
 \begin{itemize}
-    \item 16 سجلًا.
-    \item منفذان للقراءة ومنفذ واحد للكتابة.
-    \item القراءة غير متزامنة، الكتابة على حافة الساعة.
+    \item \req{\textbf{REQ-RF-01}:} يجب أن يحتوي على 32 سجلاً (\code{R0} إلى \code{R31}).
+    \item \req{\textbf{REQ-RF-02}:} يجب أن يكون \code{R0} دائماً صفراً.
+    \item \req{\textbf{REQ-RF-03}:} يجب أن يدعم منفذين للقراءة (\code{rs1}, \code{rs2}) ومنفذ واحد للكتابة (\code{rd}).
+    \item \req{\textbf{REQ-RF-04}:} يجب أن تكون القراءة غير متزامنة والكتابة على الحافة الموجبة للساعة.
 \end{itemize}
 
-\section{الذاكرة}
+\subsection{واجهة الوحدة}
+\begin{center}
+\begin{longtable}{|p{0.15\textwidth}|p{0.15\textwidth}|p{0.15\textwidth}|p{0.45\textwidth}|}
+\hline
+\textbf{المنفذ} & \textbf{النوع} & \textbf{العرض} & \textbf{الوصف} \\
+\hline
+\code{clk} & \textenglish{input} & 1 & الساعة \\
+\code{rs1} & \textenglish{input} & 5 & عنوان السجل الأول للقراءة \\
+\code{rs2} & \textenglish{input} & 5 & عنوان السجل الثاني للقراءة \\
+\code{rd} & \textenglish{input} & 5 & عنوان السجل الوجهة للكتابة \\
+\code{write_data} & \textenglish{input} & 32 & البيانات المراد كتابتها \\
+\code{reg_write} & \textenglish{input} & 1 & تمكين الكتابة \\
+\code{read_data1} & \textenglish{output} & 32 & بيانات السجل الأول \\
+\code{read_data2} & \textenglish{output} & 32 & بيانات السجل الثاني \\
+\hline
+\end{longtable}
+\end{center}
+
+\section{وحدة التحكم (\textenglish{Control Unit})}
+\label{sec:cu}
+
+\subsection{المواصفات}
 \begin{itemize}
-    \item معمارية \textenglish{Harvard}.
-    \item ذاكرة تعليمات: 4KB (1024 كلمة \textenglish{32-bit}).
-    \item ذاكرة بيانات: 8KB.
-    \item واجهة بسيطة مع إشارات \textenglish{read/write/data/address}.
+    \item \req{\textbf{REQ-CU-01}:} يجب أن تستقبل التعليمات \code{instruction[31:0]}.
+    \item \req{\textbf{REQ-CU-02}:} يجب أن تولد جميع إشارات التحكم اللازمة لجميع التعليمات المدعومة.
+    \item \req{\textbf{REQ-CU-03}:} يجب أن تدعم التعليمات \textenglish{R-type, I-type, J-type}.
 \end{itemize}
 
-% ============ 5. المتطلبات غير الوظيفية ============
+\subsection{إشارات التحكم}
+\begin{center}
+\begin{longtable}{|p{0.18\textwidth}|p{0.12\textwidth}|p{0.55\textwidth}|}
+\hline
+\textbf{الإشارة} & \textbf{العرض} & \textbf{الوصف} \\
+\hline
+\code{reg_write} & 1 & تمكين الكتابة في \textenglish{Register File} \\
+\code{reg_dst} & 1 & اختيار وجهة الكتابة (0: \code{rt}, 1: \code{rd}) \\
+\code{jal} & 1 & تعليمة \textenglish{JAL} (حفظ \code{PC+4} في \code{R31}) \\
+\code{jr} & 1 & تعليمة \textenglish{JR} (قفز غير مباشر) \\
+\code{lui} & 1 & تعليمة \textenglish{LUI} (تحميل النصف العلوي) \\
+\code{alu_op} & 4 & كود عملية \textenglish{ALU} \\
+\code{alu_src} & 3 & اختيار معامل \textenglish{ALU} (000: RF, 001: Imm, 010: LUI) \\
+\code{mem_read} & 1 & تمكين قراءة الذاكرة \\
+\code{mem_write} & 1 & تمكين كتابة الذاكرة \\
+\code{branch} & 1 & تعليمة قفز شرطي \\
+\code{jump} & 1 & تعليمة قفز غير شرطي \\
+\hline
+\end{longtable}
+\end{center}
+
+\subsection{جدول توليد الإشارات لكل تعليمة}
+\begin{center}
+\small
+\begin{longtable}{|p{0.12\textwidth}|p{0.10\textwidth}|p{0.08\textwidth}|p{0.08\textwidth}|p{0.08\textwidth}|p{0.08\textwidth}|p{0.10\textwidth}|p{0.10\textwidth}|}
+\hline
+\textbf{التعليمة} & \textbf{reg\_write} & \textbf{reg\_dst} & \textbf{jal} & \textbf{jr} & \textbf{lui} & \textbf{mem\_read} & \textbf{mem\_write} \\
+\hline
+\code{add} & 1 & 1 & 0 & 0 & 0 & 0 & 0 \\
+\code{sub} & 1 & 1 & 0 & 0 & 0 & 0 & 0 \\
+\code{and} & 1 & 1 & 0 & 0 & 0 & 0 & 0 \\
+\code{or} & 1 & 1 & 0 & 0 & 0 & 0 & 0 \\
+\code{xor} & 1 & 1 & 0 & 0 & 0 & 0 & 0 \\
+\code{slt} & 1 & 1 & 0 & 0 & 0 & 0 & 0 \\
+\code{jr} & 0 & 0 & 0 & 1 & 0 & 0 & 0 \\
+\code{addi} & 1 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\code{andi} & 1 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\code{ori} & 1 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\code{xori} & 1 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\code{lui} & 1 & 0 & 0 & 0 & 1 & 0 & 0 \\
+\code{lw} & 1 & 0 & 0 & 0 & 0 & 1 & 0 \\
+\code{sw} & 0 & 0 & 0 & 0 & 0 & 0 & 1 \\
+\code{beq} & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\code{j} & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\code{jal} & 1 & 1 & 1 & 0 & 0 & 0 & 0 \\
+\hline
+\multicolumn{8}{p{0.9\textwidth}}{\textbf{ملاحظة:} \code{alu_op} و \code{alu_src} و \code{branch} و \code{jump} تولد وفقاً لجدول مفصل آخر (موجود في ملف \code{control_unit.v}).}
+\end{longtable}
+\end{center}
+
+\section{ذاكرة التعليمات (\textenglish{Instruction Memory})}
+\label{sec:imem}
+
+\subsection{المواصفات}
+\begin{itemize}
+    \item \req{\textbf{REQ-IM-01}:} يجب أن تكون سعة الذاكرة 128 كلمة (32 بت لكل كلمة).
+    \item \req{\textbf{REQ-IM-02}:} يجب أن تُقرأ التعليمات بناءً على العنوان \code{address[31:2]} (محاذاة للكلمات).
+    \item \req{\textbf{REQ-IM-03}:} يجب أن تُهيأ الذاكرة ببرنامج اختبار عند بدء المحاكاة.
+\end{itemize}
+
+\subsection{واجهة الوحدة}
+\begin{center}
+\begin{longtable}{|p{0.15\textwidth}|p{0.15\textwidth}|p{0.15\textwidth}|p{0.45\textwidth}|}
+\hline
+\textbf{المنفذ} & \textbf{النوع} & \textbf{العرض} & \textbf{الوصف} \\
+\hline
+\code{address} & \textenglish{input} & 32 & عنوان التعليمات المطلوبة \\
+\code{instruction} & \textenglish{output} & 32 & التعليمات المقروءة \\
+\hline
+\end{longtable}
+\end{center}
+
+\section{ذاكرة البيانات (\textenglish{Data Memory})}
+\label{sec:dmem}
+
+\subsection{المواصفات}
+\begin{itemize}
+    \item \req{\textbf{REQ-DM-01}:} يجب أن تكون سعة الذاكرة 256 كلمة (32 بت لكل كلمة).
+    \item \req{\textbf{REQ-DM-02}:} يجب أن تدعم عمليات القراءة والكتابة على الحافة الموجبة للساعة.
+    \item \req{\textbf{REQ-DM-03}:} يجب أن تستخدم العنوان \code{address[31:2]} (محاذاة للكلمات).
+\end{itemize}
+
+\subsection{واجهة الوحدة}
+\begin{center}
+\begin{longtable}{|p{0.15\textwidth}|p{0.15\textwidth}|p{0.15\textwidth}|p{0.45\textwidth}|}
+\hline
+\textbf{المنفذ} & \textbf{النوع} & \textbf{العرض} & \textbf{الوصف} \\
+\hline
+\code{clk} & \textenglish{input} & 1 & الساعة \\
+\code{address} & \textenglish{input} & 32 & عنوان الذاكرة \\
+\code{write_data} & \textenglish{input} & 32 & البيانات المراد كتابتها \\
+\code{mem_read} & \textenglish{input} & 1 & تمكين القراءة \\
+\code{mem_write} & \textenglish{input} & 1 & تمكين الكتابة \\
+\code{read_data} & \textenglish{output} & 32 & البيانات المقروءة \\
+\hline
+\end{longtable}
+\end{center}
+
+\section{الوحدة العليا (\textenglish{CPU Top})}
+\label{sec:top}
+
+\subsection{المواصفات}
+\begin{itemize}
+    \item \req{\textbf{REQ-TOP-01}:} يجب أن تربط جميع الوحدات الفرعية وفقاً للمخطط في الفصل 3 من وثيقة التصميم.
+    \item \req{\textbf{REQ-TOP-02}:} يجب أن تحسب \code{pc_next} وفقاً للمعادلة:
+    \[
+    \text{pc\_next} = 
+    \begin{cases}
+    \text{read\_data1}, & \text{if } jr \\
+    \text{jump\_addr}, & \text{if } jump \\
+    \text{branch\_addr}, & \text{if } branch \& zero \\
+    \text{pc} + 4, & \text{otherwise}
+    \end{cases}
+    \]
+    \item \req{\textbf{REQ-TOP-03}:} يجب أن تحتوي على سجل \code{pc_reg} يتحدّث على الحافة الموجبة للساعة أو عند إعادة التعيين.
+\end{itemize}
+
+\subsection{إشارات الوحدة العليا}
+\begin{center}
+\begin{longtable}{|p{0.20\textwidth}|p{0.15\textwidth}|p{0.55\textwidth}|}
+\hline
+\textbf{الإشارة} & \textbf{العرض} & \textbf{الوصف} \\
+\hline
+\code{clk} & 1 & إشارة الساعة \\
+\code{reset} & 1 & إعادة التعيين غير المتزامنة \\
+\code{pc} & 32 & عنوان التعليمات الحالي (موصول بـ \code{pc_reg}) \\
+\code{pc_next} & 32 & عنوان التعليمات التالي \\
+\code{instruction} & 32 & التعليمات المقروءة من الذاكرة \\
+\code{read_data1/2} & 32 & بيانات السجلات المقروءة \\
+\code{alu_result} & 32 & نتيجة \textenglish{ALU} \\
+\code{mem_read_data} & 32 & البيانات المقروءة من الذاكرة \\
+\code{write_data} & 32 & البيانات المكتوبة في السجل \\
+\hline
+\end{longtable}
+\end{center}
+
+% ============================================================
+% الفصل 4: مجموعة التعليمات (ISA)
+% ============================================================
+\chapter{مجموعة التعليمات (ISA)}
+
+\section{صيغ التعليمات}
+\label{sec:isa_formats}
+\begin{itemize}
+    \item \textbf{R-type:} \code{opcode(6) | rs(5) | rt(5) | rd(5) | shamt(5) | funct(6)}
+    \item \textbf{I-type:} \code{opcode(6) | rs(5) | rt(5) | immediate(16)}
+    \item \textbf{J-type:} \code{opcode(6) | target(26)}
+\end{itemize}
+
+\section{جدول التعليمات الكامل}
+\label{sec:isa_table}
+\begin{center}
+\small
+\begin{longtable}{|p{0.12\textwidth}|p{0.15\textwidth}|p{0.10\textwidth}|p{0.45\textwidth}|}
+\hline
+\textbf{التعليمة} & \textbf{النوع} & \textbf{Opcode/Funct} & \textbf{الوظيفة} \\
+\hline
+\code{add} & R & 000000/100000 & \code{R[rd] = R[rs] + R[rt]} \\
+\code{sub} & R & 000000/100010 & \code{R[rd] = R[rs] - R[rt]} \\
+\code{and} & R & 000000/100100 & \code{R[rd] = R[rs] \& R[rt]} \\
+\code{or} & R & 000000/100101 & \code{R[rd] = R[rs] | R[rt]} \\
+\code{xor} & R & 000000/100110 & \code{R[rd] = R[rs] \^ R[rt]} \\
+\code{slt} & R & 000000/101010 & \code{R[rd] = (R[rs] < R[rt]) ? 1 : 0} \\
+\code{jr} & R & 000000/001000 & \code{PC = R[rs]} \\
+\code{addi} & I & 001000 & \code{R[rt] = R[rs] + sign\_ext(imm)} \\
+\code{andi} & I & 001100 & \code{R[rt] = R[rs] \& zero\_ext(imm)} \\
+\code{ori} & I & 001101 & \code{R[rt] = R[rs] | zero\_ext(imm)} \\
+\code{xori} & I & 001110 & \code{R[rt] = R[rs] \^ zero\_ext(imm)} \\
+\code{lui} & I & 001111 & \code{R[rt] = imm << 16} \\
+\code{lw} & I & 100011 & \code{R[rt] = Mem[R[rs] + sign\_ext(imm)]} \\
+\code{sw} & I & 101011 & \code{Mem[R[rs] + sign\_ext(imm)] = R[rt]} \\
+\code{beq} & I & 000100 & \code{if(R[rs] == R[rt]) PC += 4 + sign\_ext(imm) << 2} \\
+\code{j} & J & 000010 & \code{PC = \{PC[31:28], target, 2'b00\}} \\
+\code{jal} & J & 000011 & \code{R[31] = PC + 4; PC = \{PC[31:28], target, 2'b00\}} \\
+\hline
+\end{longtable}
+\end{center}
+
+% ============================================================
+% الفصل 5: المتطلبات غير الوظيفية
+% ============================================================
 \chapter{المتطلبات غير الوظيفية}
 
 \section{الأداء}
+\label{sec:perf}
 \begin{itemize}
-    \item التردد المستهدف: 50 \textenglish{MHz} على \textenglish{FPGA}.
-    \item عدد الدورات لكل تعليمة: 1 (\textenglish{Single-cycle}) في البداية.
+    \item \req{\textbf{REQ-NF-01}:} يجب أن يعمل المعالج بتردد لا يقل عن 50 \textenglish{MHz} على \textenglish{FPGA} من نوع \textenglish{Artix-7}.
+    \item \req{\textbf{REQ-NF-02}:} يجب أن تنفذ كل تعليمة في دورة ساعة واحدة (\textenglish{CPI = 1}).
+    \item \req{\textbf{REQ-NF-03}:} يجب أن يكون زمن الوصول إلى \textenglish{Register File} أقل من 2 نانوثانية في المحاكاة.
 \end{itemize}
 
 \section{استهلاك الطاقة}
+\label{sec:power}
 \begin{itemize}
-    \item الجهد: 1.8V أو 3.3V حسب \textenglish{FPGA}.
-    \item لا توجد متطلبات صارمة الآن، مع وضع \textenglish{Clock Gating} كتحسين مستقبلي.
+    \item \req{\textbf{REQ-NF-04}:} لا توجد متطلبات صارمة للطاقة في المرحلة التعليمية. سيتم قياس الاستهلاك بعد التوليف.
+    \item \req{\textbf{REQ-NF-05}:} يمكن إضافة تقنيات \textenglish{Clock Gating} في المستقبل لتحسين الطاقة.
 \end{itemize}
 
 \section{المساحة}
+\label{sec:area}
 \begin{itemize}
-    \item ميزانية البوابات: غير محددة، لكن يفضل أن تكون مناسبة لـ \textenglish{FPGA} صغيرة.
+    \item \req{\textbf{REQ-NF-06}:} يجب أن تستخدم الوحدة أقل من 5000 \textenglish{LUT} على \textenglish{FPGA} (قابل للتعديل حسب الهدف).
+    \item \req{\textbf{REQ-NF-07}:} يجب أن تستخدم أقل من 4 وحدات \textenglish{BRAM} (لذاكرتي التعليمات والبيانات).
 \end{itemize}
 
-\section{الاعتمادية}
+\section{قابلية الصيانة والتوثيق}
+\label{sec:maintain}
 \begin{itemize}
-    \item لا متطلبات خاصة حاليًا.
+    \item \req{\textbf{REQ-NF-08}:} يجب أن تكون جميع وحدات \textenglish{Verilog} موثقة بشكل كافٍ (رؤوس ملفات، تعليقات على الأسطر المهمة).
+    \item \req{\textbf{REQ-NF-09}:} يجب أن تكون أسماء الإشارات واضحة وذات دلالة (مثل \code{reg_write}, \code{alu_result}).
+    \item \req{\textbf{REQ-NF-10}:} يجب توفير ملفات محاكاة (\textenglish{testbenches}) لكل وحدة فرعية.
 \end{itemize}
 
-% ============ 6. خطة التحقق ============
-\chapter{خطة التحقق}
+\section{التوافق}
+\label{sec:compat}
+\begin{itemize}
+    \item \req{\textbf{REQ-NF-11}:} يجب أن يكون الكود متوافقاً مع \textenglish{Icarus Verilog (iverilog)} للإصدار 10+.
+    \item \req{\textbf{REQ-NF-12}:} يجب أن يكون الكود متوافقاً مع \textenglish{Xilinx Vivado} للإصدار 2018+ لتوليف \textenglish{FPGA}.
+    \item \req{\textbf{REQ-NF-13}:} يجب أن تصدّر الوحدة ملفات \textenglish{VCD} متوافقة مع واجهة وَصْل للرسوم المتحركة.
+\end{itemize}
+
+% ============================================================
+% الفصل 6: متطلبات الواجهة
+% ============================================================
+\chapter{متطلبات الواجهة}
+
+\section{واجهة المستخدم (UI)}
+\label{sec:ui}
+\begin{itemize}
+    \item \req{\textbf{REQ-UI-01}:} يجب أن تعرض منصة وَصْل مخطط مسار البيانات (\textenglish{Datapath}) مع إبراز الأسلاك النشطة.
+    \item \req{\textbf{REQ-UI-02}:} يجب أن تُظهر واجهة \textenglish{Animation} قيم السجلات الرئيسية (\code{pc}, \code{instruction}, \code{alu_result}, \code{write_data}) بشكل متغير مع الزمن.
+    \item \req{\textbf{REQ-UI-03}:} يجب أن تدعم الواجهة التحكم بالسرعة (\textenglish{Speed Control}) والتشغيل والإيقاف المؤقت والخطوة بخطوة.
+\end{itemize}
+
+\section{واجهة التصحيح (Debug)}
+\label{sec:debug}
+\begin{itemize}
+    \item \req{\textbf{REQ-DBG-01}:} يجب أن تسمح المحاكاة بطباعة قيم السجلات والذاكرة باستخدام \code{\$display}.
+    \item \req{\textbf{REQ-DBG-02}:} يجب أن تُصدّر الوحدة العليا جميع الإشارات الداخلية المهمة إلى ملف \textenglish{VCD}.
+\end{itemize}
+
+% ============================================================
+% الفصل 7: معايير التحقق والاختبار
+% ============================================================
+\chapter{معايير التحقق والاختبار}
+
+\section{اختبارات الوحدات}
+\label{sec:unit_tests}
+\begin{itemize}
+    \item \req{\textbf{REQ-VER-01}:} يجب اختبار \textenglish{ALU} لجميع العمليات باستخدام حالات اختبار تغطي القيم الحدودية (0، -1، الحد الأقصى).
+    \item \req{\textbf{REQ-VER-02}:} يجب اختبار \textenglish{Register File} للتأكد من:
+    \begin{itemize}
+        \item القراءة من \code{R0} تعطي 0 دائماً.
+        \item الكتابة في \code{R0} لا تؤثر على قيمته.
+        \item الكتابة والقراءة المتزامنة تعملان بشكل صحيح.
+    \end{itemize}
+    \item \req{\textbf{REQ-VER-03}:} يجب اختبار \textenglish{Control Unit} لجميع التعليمات باستخدام جدول الحقيقة.
+\end{itemize}
+
+\section{اختبار التكامل}
+\label{sec:integration_tests}
+\begin{itemize}
+    \item \req{\textbf{REQ-VER-04}:} يجب تشغيل برنامج بسيط لكل تعليمة على حدة والتحقق من النتائج.
+    \item \req{\textbf{REQ-VER-05}:} يجب تشغيل برنامج اختبار شامل (موجود في \code{instruction_memory.v}) يغطي جميع التعليمات.
+\end{itemize}
+
+\section{معايير القبول}
+\label{sec:acceptance}
 \begin{enumerate}
-    \item اختبارات وحدة لكل مكوّن (\textenglish{ALU, Register File, Decoder, Control Unit}).
-    \item اختبارات تكاملية للتعليمات الفردية.
-    \item برنامج اختبار بسيط يعمل على المعالج ويطبع نتائج عبر \textenglish{UART}.
-    \item قياس التغطية (\textenglish{Code Coverage}) في المحاكاة.
-    \item اختبار على \textenglish{FPGA} باستخدام \textenglish{GPIO} ومصابيح.
+    \item جميع اختبارات الوحدات ناجحة (بدون أخطاء).
+    \item برنامج الاختبار الشامل يطبع \texttt{=== PASS: All tests completed successfully! ===}.
+    \item أشكال الموجات (\textenglish{Waveforms}) تظهر تغيرات \code{pc} و \code{instruction} بشكل صحيح.
+    \item واجهة \textenglish{Animation} تعرض البيانات بشكل صحيح لمدة 10 دورات ساعة على الأقل.
+    \item التصميم يُولّف على \textenglish{FPGA} دون أخطاء (مرحلة اختيارية).
 \end{enumerate}
 
-% ============ 7. المخاطر ============
+% ============================================================
+% الفصل 8: المخاطر والتخفيف
+% ============================================================
 \chapter{المخاطر والتخفيف}
-\begin{itemize}
-    \item \textbf{تعقيد التحكم:} ابدأ بتعليمات قليلة ثم وسّع.
-    \item \textbf{أخطاء التوقيت:} استخدم \textenglish{Single-cycle} أولاً.
-    \item \textbf{صعوبة تصحيح الأخطاء:} اعتمد على المحاكاة الموجية وكتابة \textenglish{testbenches} شاملة.
-    \item \textbf{نقص الموارد على \textenglish{FPGA}:} ابدأ بأحجام ذاكرة صغيرة.
-\end{itemize}
 
-% ============ 8. خارطة الطريق ============
+\begin{longtable}{|p{0.25\textwidth}|p{0.35\textwidth}|p{0.30\textwidth}|}
+\hline
+\textbf{المخاطرة} & \textbf{التأثير} & \textbf{خطة التخفيف} \\
+\hline
+تعقيد وحدة التحكم & تنفيذ غير صحيح للتعليمات & البدء بعدد قليل من التعليمات والتوسع تدريجياً \\
+\hline
+أخطاء في حساب \code{pc_next} & تنفيذ خاطئ للقفزات & استخدام جدول الحقيقة واختبار شامل للقفزات \\
+\hline
+مشاكل في تسجيل \textenglish{VCD} & عدم ظهور الحركة في المنصة & إضافة \code{\$dumpvars} صريحة للإشارات المهمة \\
+\hline
+ضعف أداء المحاكاة & بطء في عرض الموجات & استخدام نقاط زمنية محدودة (103 نقطة حالياً) \\
+\hline
+نقص الموارد على \textenglish{FPGA} & فشل التوليف & تقليل حجم الذاكرة مؤقتاً أو تحسين الكود \\
+\hline
+\end{longtable}
+
+% ============================================================
+% الفصل 9: خارطة الطريق (Roadmap)
+% ============================================================
 \chapter{خارطة الطريق}
-\begin{itemize}
-    \item \textbf{المرحلة 1:} تحديد \textenglish{ISA} وصيغ التعليمات وكتابة وثيقة \textenglish{ISA}.
-    \item \textbf{المرحلة 2:} تصميم \textenglish{ALU} و \textenglish{Register File} و \textenglish{Decoder} و \textenglish{Control Unit}.
-    \item \textbf{المرحلة 3:} بناء \textenglish{Single-cycle CPU} كامل.
-    \item \textbf{المرحلة 4:} إضافة \textenglish{UART} و \textenglish{GPIO} و \textenglish{Timer}.
-    \item \textbf{المرحلة 5:} (اختياري) الانتقال إلى \textenglish{Pipelined}.
-\end{itemize}
+
+\begin{longtable}{|p{0.15\textwidth}|p{0.50\textwidth}|p{0.25\textwidth}|}
+\hline
+\textbf{المرحلة} & \textbf{الأهداف} & \textbf{المدة المتوقعة} \\
+\hline
+المرحلة 1 & تحديد \textenglish{ISA}، كتابة المواصفات، تصميم أولي & أسبوعان \\
+\hline
+المرحلة 2 & تنفيذ \textenglish{ALU}، \textenglish{Register File}، \textenglish{Control Unit} & أسبوعان \\
+\hline
+المرحلة 3 & بناء المعالج الكامل، اختبارات أولية، دمج مع منصة وَصْل & 3 أسابيع \\
+\hline
+المرحلة 4 & تحسين واجهة \textenglish{Animation}، اختبار شامل & أسبوع \\
+\hline
+المرحلة 5 & (اختياري) إضافة \textenglish{UART}، \textenglish{GPIO}، \textenglish{Timer} & 3 أسابيع \\
+\hline
+المرحلة 6 & (اختياري) الانتقال إلى معمارية \textenglish{Pipelined} & 4-6 أسابيع \\
+\hline
+\end{longtable}
+
+% ============================================================
+% الفصل 10: الملاحق
+% ============================================================
+\chapter{الملاحق}
+
+\section{الملحق أ: أمثلة برمجية}
+\label{sec:app_a}
+
+\subsection{برنامج اختبار جمع بسيط}
+\begin{lstlisting}[language={[x86masm]Assembler}, numbers=left, basicstyle=\ttfamily\small]
+# تحميل قيمتين وجمعهما
+addi r1, r0, 10      # R1 = 10
+addi r2, r0, 5       # R2 = 5
+add r3, r1, r2       # R3 = 15
+sw r3, 0(r0)         # تخزين النتيجة في الذاكرة
+halt: j halt         # حلقة لا نهائية
+\end{lstlisting}
+
+\subsection{برنامج اختبار شامل (مقتطف)}
+\begin{lstlisting}[language={[x86masm]Assembler}, numbers=left, basicstyle=\ttfamily\small]
+# اختبار جميع التعليمات
+addi r1, r0, 10
+addi r2, r0, 5
+add r3, r1, r2      # R3 = 15
+sub r4, r1, r2      # R4 = 5
+and r5, r1, r2      # R5 = 0
+or  r6, r1, r2      # R6 = 15
+xor r7, r1, r2      # R7 = 15
+slt r8, r1, r2      # R8 = 0
+andi r9, r1, 0xF    # R9 = 10
+ori r10, r1, 0xF    # R10 = 15
+xori r11, r1, 0xF   # R11 = 5
+lui r12, 0x0001     # R12 = 0x00010000
+sw r3, 0(r0)        # Mem[0] = 15
+lw r13, 0(r0)       # R13 = 15
+beq r1, r1, 2       # قفز إلى العنوان التالي
+halt: j halt
+\end{lstlisting}
+
+\section{الملحق ب: قائمة الإشارات الكاملة}
+\label{sec:app_b}
+
+\begin{longtable}{|p{0.25\textwidth}|p{0.15\textwidth}|p{0.50\textwidth}|}
+\hline
+\textbf{اسم الإشارة} & \textbf{العرض} & \textbf{الوصف} \\
+\hline
+\code{clk} & 1 & ساعة النظام (50 \textenglish{MHz}) \\
+\code{reset} & 1 & إعادة التعيين غير المتزامنة (فعال عند 1) \\
+\code{pc} & 32 & عداد البرنامج الحالي \\
+\code{pc_next} & 32 & عداد البرنامج التالي \\
+\code{instruction} & 32 & التعليمات المقروءة من الذاكرة \\
+\code{read_data1} & 32 & بيانات \code{rs1} من \textenglish{Register File} \\
+\code{read_data2} & 32 & بيانات \code{rs2} من \textenglish{Register File} \\
+\code{alu_result} & 32 & نتيجة \textenglish{ALU} \\
+\code{write_data} & 32 & البيانات المكتوبة في \textenglish{Register File} \\
+\code{mem_read_data} & 32 & البيانات المقروءة من ذاكرة البيانات \\
+\code{reg_write} & 1 & تمكين الكتابة في \textenglish{Register File} \\
+\code{reg_dst} & 1 & اختيار وجهة الكتابة \\
+\code{jal} & 1 & تفعيل تعليمة \textenglish{JAL} \\
+\code{jr} & 1 & تفعيل تعليمة \textenglish{JR} \\
+\code{lui} & 1 & تفعيل تعليمة \textenglish{LUI} \\
+\code{alu_op} & 4 & كود عملية \textenglish{ALU} \\
+\code{alu_src} & 3 & اختيار معامل \textenglish{ALU} \\
+\code{mem_read} & 1 & تمكين قراءة الذاكرة \\
+\code{mem_write} & 1 & تمكين كتابة الذاكرة \\
+\code{branch} & 1 & تفعيل القفز الشرطي \\
+\code{jump} & 1 & تفعيل القفز غير الشرطي \\
+\code{zero} & 1 & علم الصفر من \textenglish{ALU} \\
+\hline
+\end{longtable}
 
 \end{document}

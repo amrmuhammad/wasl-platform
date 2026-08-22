@@ -1,4 +1,5 @@
 // simulation.js - المحاكاة والموجات
+
 const runBtn = document.getElementById('runBtn');
 const resultsEl = document.getElementById('results');
 const statusMessageEl = document.getElementById('statusMessage');
@@ -40,7 +41,13 @@ async function runSimulation() {
         if (!data.success) resultsEl.classList.add('error');
 
         if (data.vcd_data) {
+            waveformContainer.style.display = 'none'; // نعتمد على عارض الموجات الحالي
             drawWaveforms(data.vcd_data);
+            // حفظ بيانات VCD لاستخدامها في لوحة Animation
+            window.state.lastVcdData = data.vcd_data;
+            console.log('[Simulation] تم حفظ بيانات VCD للحركة');
+        } else {
+            window.state.lastVcdData = null;
         }
     } catch (err) {
         resultsEl.textContent = 'فشلت المحاكاة: ' + err.message;
