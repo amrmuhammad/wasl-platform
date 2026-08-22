@@ -1,6 +1,7 @@
 % !TeX program = XeLaTeX
 \documentclass[12pt,a4paper]{report}
 
+% ===== الحزم الأساسية =====
 \usepackage{fontspec}
 \usepackage{xcolor}
 \definecolor{mainblue}{RGB}{0,102,153}
@@ -41,6 +42,7 @@
   {\normalfont\large\bfseries}
   {\thesubsection}{1em}{}
 
+% ===== اللغة العربية =====
 \usepackage{polyglossia}
 \setmainlanguage{arabic}
 \setotherlanguage{english}
@@ -60,7 +62,7 @@
 \vspace{0.5cm}
 {\LARGE Honeybee – معالج أحادي الدورة مخصص\par}
 \vspace{1.5cm}
-{\Large الإصدار 1.0\par}
+{\Large الإصدار 1.1\par}
 \vspace{0.5cm}
 {\Large التاريخ: \_\_\_\_\_\_\_\_\_\_\_\_\par}
 \vspace{0.5cm}
@@ -74,26 +76,26 @@
 
 % ============ 1. المقدمة ============
 \chapter{المقدمة}
-هذه الوثيقة توضح التصميم المعماري والدقيق للمعالج \textbf{Honeybee}، وهو معالج تعليمي/بحثي بسيط أحادي الدورة (Single-cycle) مصمم خصيصًا لبيئة منصة وَصْل. الهدف هو توفير مرجع واضح للمطورين والباحثين لفهم البنية وتوسيعها لاحقًا.
+هذه الوثيقة توضح التصميم المعماري والدقيق للمعالج \textbf{Honeybee}، وهو معالج تعليمي/بحثي بسيط أحادي الدورة (\textenglish{Single-cycle}) مصمم خصيصًا لبيئة منصة وَصْل. الهدف هو توفير مرجع واضح للمطورين والباحثين لفهم البنية وتوسيعها لاحقًا.
 
 \section{الأهداف}
 \begin{itemize}
-    \item توفير معالج بسيط يمكن تنفيذه على FPGA ومحاكاته في المنصة.
-    \item دعم مجموعة تعليمات أساسية تغطي العمليات الحسابية والمنطقية ونقل البيانات والتحكم.
+    \item توفير معالج بسيط يمكن تنفيذه على \textenglish{FPGA} ومحاكاته في المنصة.
+    \item دعم مجموعة تعليمات تغطي العمليات الحسابية والمنطقية ونقل البيانات والتحكم، مع إمكانية استدعاء الدوال.
     \item توفير أساس تعليمي لفهم مبادئ تصميم المعالجات.
 \end{itemize}
 
 \section{النطاق}
 يشمل هذا التصميم:
 \begin{itemize}
-    \item وحدة المعالجة المركزية (CPU) كاملة مع datapath والتحكم.
-    \item ذاكرة تعليمات وذاكرة بيانات منفصلتان (Harvard).
-    \item مجموعة تعليمات RISC-like مبسطة.
-    \item بيئة اختبار أولية.
+    \item وحدة المعالجة المركزية (\textenglish{CPU}) كاملة مع \textenglish{datapath} والتحكم.
+    \item ذاكرة تعليمات وذاكرة بيانات منفصلتان (\textenglish{Harvard}).
+    \item مجموعة تعليمات \textenglish{RISC-like} موسعة.
+    \item بيئة اختبار شاملة.
 \end{itemize}
 لا يشمل:
 \begin{itemize}
-    \item خطوط أنابيب (Pipelining).
+    \item خطوط أنابيب (\textenglish{Pipelining}).
     \item وحدات طرفية متقدمة.
     \item معالجة المقاطعات.
 \end{itemize}
@@ -104,77 +106,98 @@
 \section{الخصائص الرئيسية}
 \begin{itemize}
     \item \textbf{حجم الكلمة:} 32 بت.
-    \item \textbf{عدد السجلات:} 16 سجلًا عامًا (R0-R15)، حيث R0 يعادل صفر دائمًا.
-    \item \textbf{معمارية الذاكرة:} Harvard (ذاكرة تعليمات منفصلة عن البيانات).
+    \item \textbf{عدد السجلات:} 32 سجلًا عامًا (\textenglish{R0-R31})، حيث \textenglish{R0} يعادل صفر دائمًا.
+    \item \textbf{معمارية الذاكرة:} \textenglish{Harvard} (ذاكرة تعليمات منفصلة عن البيانات).
     \item \textbf{حجم ذاكرة التعليمات:} 64 كلمة (قابلة للتوسع).
     \item \textbf{حجم ذاكرة البيانات:} 256 كلمة (قابلة للتوسع).
-    \item \textbf{التنفيذ:} Single-cycle – كل تعليمة تكتمل في دورة ساعة واحدة.
+    \item \textbf{التنفيذ:} \textenglish{Single-cycle} – كل تعليمة تكتمل في دورة ساعة واحدة.
 \end{itemize}
 
 \section{نموذج البرمجة}
 \begin{itemize}
-    \item \textbf{عداد البرنامج (PC):} 32 بت، يزداد بـ 4 بعد كل تعليمة (كلمة واحدة = 4 بايت).
-    \item \textbf{السجلات:} R0-R15، قراءة غير متزامنة، كتابة على حافة الساعة.
-    \item \textbf{الأعلام:} إشارة Zero فقط (تستخدم للقفزات الشرطية).
+    \item \textbf{عداد البرنامج (\textenglish{PC}):} 32 بت، يزداد بـ 4 بعد كل تعليمة.
+    \item \textbf{السجلات:} \textenglish{R0-R31}، قراءة غير متزامنة، كتابة على حافة الساعة.
+    \item \textbf{الأعلام:} إشارة \textenglish{Zero} فقط (تستخدم للقفزات الشرطية).
 \end{itemize}
 
 % ============ 3. مجموعة التعليمات ============
 \chapter{مجموعة التعليمات (ISA)}
 
+\section{نظرة عامة}
+تدعم المنصة التعليمات التالية:
+
+\begin{itemize}
+    \item \textbf{حسابية/منطقية:} \textenglish{add, sub, and, or, xor, slt, addi, andi, ori, xori, lui}
+    \item \textbf{نقل البيانات:} \textenglish{lw, sw}
+    \item \textbf{التحكم:} \textenglish{beq, j, jal, jr}
+\end{itemize}
+
 \section{التنسيقات}
 \begin{itemize}
-    \item \textbf{R-type:} \texttt{opcode (6) | rs (4) | rt (4) | rd (4) | funct (14)}
-    \item \textbf{I-type:} \texttt{opcode (6) | rs (4) | rd (4) | immediate (18)}
+    \item \textbf{R-type:} \texttt{opcode (6) | rs (5) | rt (5) | rd (5) | shamt (5) | funct (6)}
+    \item \textbf{I-type:} \texttt{opcode (6) | rs (5) | rt (5) | immediate (16)}
     \item \textbf{J-type:} \texttt{opcode (6) | target (26)}
 \end{itemize}
 
-\section{التعليمات المدعومة}
+\section{تفاصيل التعليمات}
 
-\subsection{التعليمات الحسابية والمنطقية}
+\subsection{تعليمات R-type}
 \begin{center}
-\begin{tabular}{|p{0.2\textwidth}|p{0.2\textwidth}|p{0.5\textwidth}|}
+\begin{tabular}{|p{0.15\textwidth}|p{0.15\textwidth}|p{0.35\textwidth}|p{0.25\textwidth}|}
 \hline
-\textbf{التعليمة} & \textbf{النوع} & \textbf{الوظيفة} \\
+\textbf{التعليمة} & \textbf{funct} & \textbf{الوظيفة} & \textbf{الفائدة} \\
 \hline
-\textenglish{add} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] + R[rt]} \\
+\textenglish{add} & \textenglish{100000} & \textenglish{R[rd] = R[rs] + R[rt]} & الجمع \\
 \hline
-\textenglish{sub} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] - R[rt]} \\
+\textenglish{sub} & \textenglish{100010} & \textenglish{R[rd] = R[rs] - R[rt]} & الطرح \\
 \hline
-\textenglish{and} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] \& R[rt]} \\
+\textenglish{and} & \textenglish{100100} & \textenglish{R[rd] = R[rs] \& R[rt]} & عملية AND منطقية \\
 \hline
-\textenglish{or}  & \textenglish{R-type} & \textenglish{R[rd] = R[rs] | R[rt]} \\
+\textenglish{or}  & \textenglish{100101} & \textenglish{R[rd] = R[rs] | R[rt]} & عملية OR منطقية \\
 \hline
-\textenglish{xor} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] \textasciicircum{} R[rt]} \\
+\textenglish{xor} & \textenglish{100110} & \textenglish{R[rd] = R[rs] \textasciicircum{} R[rt]} & عملية XOR منطقية \\
 \hline
-\textenglish{slt} & \textenglish{R-type} & \textenglish{R[rd] = (R[rs] < R[rt]) ? 1 : 0} \\
+\textenglish{slt} & \textenglish{101010} & \textenglish{R[rd] = (R[rs] < R[rt]) ? 1 : 0} & المقارنة \\
+\hline
+\textenglish{jr}  & \textenglish{001000} & \textenglish{PC = R[rs]} & الرجوع من دالة أو قفز غير مباشر \\
 \hline
 \end{tabular}
 \end{center}
 
-\subsection{تعليمات نقل البيانات}
+\subsection{تعليمات I-type}
 \begin{center}
-\begin{tabular}{|p{0.2\textwidth}|p{0.2\textwidth}|p{0.5\textwidth}|}
+\begin{tabular}{|p{0.15\textwidth}|p{0.15\textwidth}|p{0.35\textwidth}|p{0.25\textwidth}|}
 \hline
-\textbf{التعليمة} & \textbf{النوع} & \textbf{الوظيفة} \\
+\textbf{التعليمة} & \textbf{opcode} & \textbf{الوظيفة} & \textbf{الفائدة} \\
 \hline
-\textenglish{lw} & \textenglish{I-type} & \textenglish{R[rd] = Mem[R[rs] + sign\_ext(imm)]} \\
+\textenglish{addi} & \textenglish{001000} & \textenglish{R[rt] = R[rs] + sign\_ext(imm)} & جمع مع قيمة فورية \\
 \hline
-\textenglish{sw} & \textenglish{I-type} & \textenglish{Mem[R[rs] + sign\_ext(imm)] = R[rd]} \\
+\textenglish{andi} & \textenglish{001100} & \textenglish{R[rt] = R[rs] \& zero\_ext(imm)} & AND مع قيمة فورية \\
 \hline
-\textenglish{addi} & \textenglish{I-type} & \textenglish{R[rd] = R[rs] + sign\_ext(imm)} \\
+\textenglish{ori}  & \textenglish{001101} & \textenglish{R[rt] = R[rs] | zero\_ext(imm)} & تعيين بتات محددة \\
+\hline
+\textenglish{xori} & \textenglish{001110} & \textenglish{R[rt] = R[rs] \textasciicircum{} zero\_ext(imm)} & عكس بتات محددة \\
+\hline
+\textenglish{lui}  & \textenglish{001111} & \textenglish{R[rt] = imm << 16} & تحميل قيم كبيرة/عناوين \\
+\hline
+\textenglish{lw}   & \textenglish{100011} & \textenglish{R[rt] = Mem[R[rs] + sign\_ext(imm)]} & قراءة من الذاكرة \\
+\hline
+\textenglish{sw}   & \textenglish{101011} & \textenglish{Mem[R[rs] + sign\_ext(imm)] = R[rt]} & كتابة إلى الذاكرة \\
+\hline
+\textenglish{beq}  & \textenglish{000100} & \textenglish{if (R[rs] == R[rt]) PC = PC + 4 + sign\_ext(imm)*4} & قفز شرطي عند التساوي \\
 \hline
 \end{tabular}
 \end{center}
 
-\subsection{تعليمات التحكم}
+\subsection{تعليمات J-type}
 \begin{center}
-\begin{tabular}{|p{0.2\textwidth}|p{0.2\textwidth}|p{0.5\textwidth}|}
+\begin{tabular}{|p{0.15\textwidth}|p{0.15\textwidth}|p{0.35\textwidth}|p{0.25\textwidth}|}
 \hline
-\textbf{التعليمة} & \textbf{النوع} & \textbf{الوظيفة} \\
+\textbf{التعليمة} & \textbf{opcode} & \textbf{الوظيفة} & \textbf{الفائدة} \\
 \hline
-\textenglish{beq} & \textenglish{I-type} & \textenglish{if (R[rs] == R[rd]) PC = PC + sign\_ext(imm)*4} \\
+\textenglish{j}   & \textenglish{000010} & \textenglish{PC = \{PC[31:28], target, 2'b00\}} & قفز غير مشروط \\
 \hline
-\textenglish{j}   & \textenglish{J-type} & \textenglish{PC = {PC[31:28], target, 2'b00}} \\
+\textenglish{jal} & \textenglish{000011} & \textenglish{R[31] = PC+4; PC = \{PC[31:28], target, 2'b00\}} & استدعاء دالة (حفظ عنوان الرجوع) \\
 \hline
 \end{tabular}
 \end{center}
@@ -185,50 +208,63 @@
 \section{نظرة عامة على datapath}
 المسار يتكون من:
 \begin{enumerate}
-    \item \textbf{جلب التعليمات (IF):} قراءة PC ثم جلب التعليمات من ذاكرة التعليمات.
-    \item \textbf{فك الترميز (ID):} استخراج حقول التعليمات وقراءة السجلات.
-    \item \textbf{التنفيذ (EX):} تنفيذ العملية في ALU باستخدام المعاملات.
-    \item \textbf{الوصول للذاكرة (MEM):} قراءة أو كتابة ذاكرة البيانات.
-    \item \textbf{الكتابة (WB):} كتابة النتيجة في السجل.
+    \item \textbf{جلب التعليمات (\textenglish{IF}):} قراءة \textenglish{PC} ثم جلب التعليمات من ذاكرة التعليمات.
+    \item \textbf{فك الترميز (\textenglish{ID}):} استخراج حقول التعليمات وقراءة السجلات.
+    \item \textbf{التنفيذ (\textenglish{EX}):} تنفيذ العملية في \textenglish{ALU} باستخدام المعاملات.
+    \item \textbf{الوصول للذاكرة (\textenglish{MEM}):} قراءة أو كتابة ذاكرة البيانات.
+    \item \textbf{الكتابة (\textenglish{WB}):} كتابة النتيجة في السجل.
 \end{enumerate}
 
 \section{الوحدات الرئيسية}
 \begin{itemize}
-    \item \textbf{PC Register:} يخزن عنوان التعليمات الحالي.
-    \item \textbf{Instruction Memory:} تحتوي على البرنامج.
-    \item \textbf{Register File:} 16 سجلًا، قراءتان وكتابة واحدة.
-    \item \textbf{ALU:} ينفذ العمليات الحسابية/المنطقية.
-    \item \textbf{Control Unit:} يولد إشارات التحكم.
-    \item \textbf{Sign Extend:} يمدد الإزاحات والقيم الفورية.
-    \item \textbf{Data Memory:} للبيانات.
-    \item \textbf{Multiplexers:} لاختيار مصادر البيانات.
+    \item \textbf{\textenglish{PC Register}:} يخزن عنوان التعليمات الحالي.
+    \item \textbf{\textenglish{Instruction Memory}:} تحتوي على البرنامج.
+    \item \textbf{\textenglish{Register File}:} 32 سجلًا، قراءتان وكتابة واحدة.
+    \item \textbf{\textenglish{ALU}:} ينفذ العمليات الحسابية/المنطقية.
+    \item \textbf{\textenglish{Control Unit}:} يولد إشارات التحكم.
+    \item \textbf{\textenglish{Sign Extend}:} يمدد الإزاحات والقيم الفورية.
+    \item \textbf{\textenglish{Data Memory}:} للبيانات.
+    \item \textbf{\textenglish{Multiplexers}:} لاختيار مصادر البيانات.
 \end{itemize}
 
 \section{إشارات التحكم}
 \begin{itemize}
     \item \texttt{reg\_write}: السماح بالكتابة في السجل.
-    \item \texttt{alu\_op}: تشفير عملية ALU.
-    \item \texttt{alu\_src}: اختيار معامل ALU الثاني (سجل أو immediate).
+    \item \texttt{reg\_dst}: اختيار وجهة الكتابة (1 لـ \textenglish{R-type}، 0 لـ \textenglish{I-type}).
+    \item \texttt{alu\_op}: تشفير عملية \textenglish{ALU}.
+    \item \texttt{alu\_src}: اختيار معامل \textenglish{ALU} الثاني (00: سجل، 01: immediate، 10: lui).
     \item \texttt{mem\_read}, \texttt{mem\_write}: عمليات الذاكرة.
-    \item \texttt{branch}, \texttt{jump}: إشارات القفز.
+    \item \texttt{branch}, \texttt{jump}, \texttt{jal}, \texttt{jr}: إشارات القفز.
+    \item \texttt{lui}: إشارة لتحميل القيمة الفورية العلوية.
 \end{itemize}
 
 % ============ 5. خطة التحقق ============
 \chapter{خطة التحقق}
 \begin{enumerate}
-    \item اختبار كل وحدة على حدة (ALU، Register File، Control Unit).
+    \item اختبار كل وحدة على حدة (\textenglish{ALU}، \textenglish{Register File}، \textenglish{Control Unit}).
     \item اختبار التكامل للتعليمات الأساسية.
-    \item برنامج اختبار بسيط: \texttt{addi r1, r0, 5} ثم \texttt{addi r2, r0, 3} ثم \texttt{add r3, r1, r2}.
+    \item برنامج اختبار شامل يغطي جميع التعليمات (تم تنفيذه).
+    \item التحقق من نتائج \textenglish{PASS/FAIL} عبر \texttt{\$display} في \textenglish{testbench}.
     \item فحص الموجات للتأكد من صحة الإشارات.
-    \item (مستقبلاً) اختبار على FPGA.
 \end{enumerate}
+
+\section{نتائج الاختبار الشامل}
+تم تنفيذ برنامج اختبار يغطي:
+\begin{itemize}
+    \item العمليات الحسابية: \textenglish{add, sub, addi}
+    \item العمليات المنطقية: \textenglish{and, or, xor, slt, andi, ori, xori}
+    \item الذاكرة: \textenglish{sw, lw}
+    \item التحكم: \textenglish{beq, j, jal, jr}
+    \item القيم الفورية: \textenglish{lui}
+\end{itemize}
+النتيجة النهائية كانت \textbf{PASS}، مما يؤكد صحة التنفيذ.
 
 % ============ 6. ملخص وحدات Verilog ============
 \chapter{ملخص وحدات Verilog}
 \begin{itemize}
     \item \texttt{alu.v} – وحدة الحساب والمنطق.
-    \item \texttt{register\_file.v} – ملف السجلات.
-    \item \texttt{control\_unit.v} – وحدة التحكم.
+    \item \texttt{register\_file.v} – ملف السجلات (32 سجلًا).
+    \item \texttt{control\_unit.v} – وحدة التحكم مع إشارات جديدة.
     \item \texttt{instruction\_memory.v} – ذاكرة التعليمات.
     \item \texttt{data\_memory.v} – ذاكرة البيانات.
     \item \texttt{cpu\_top.v} – تكامل جميع الوحدات.
@@ -237,6 +273,6 @@
 
 % ============ 7. خاتمة ============
 \chapter{خاتمة}
-يمثل هذا التصميم أساسًا لمعالج تعليمي بسيط. يمكن توسيعه لاحقًا بإضافة خطوط أنابيب، مقاطعات، ووحدات طرفية.
+يمثل هذا التصميم أساسًا لمعالج تعليمي بسيط قابل للتوسع. يمكن إضافة خطوط أنابيب، مقاطعات، ووحدات طرفية في المستقبل. التوثيق الحالي يعكس جميع التعليمات المدعومة ونتائج التحقق.
 
 \end{document}
