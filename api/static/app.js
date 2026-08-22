@@ -1,13 +1,13 @@
 // ===== متغيرات عامة =====
 let authToken = localStorage.getItem('wasl_token') || null;
 let currentUser = null;
-let projects = [];                     // قائمة مشاريع المستخدم
-let openProjects = {};                 // المشاريع المفتوحة: projectId -> { id, name, files, openTabIds, activeFileId }
-let currentProjectId = null;           // المشروع النشط حاليًا
+let projects = [];
+let openProjects = {};
+let currentProjectId = null;
 let authMode = 'login';
 let editor = null;
 let monacoLoaded = false;
-let currentCodePath = '';              // المسار الحالي داخل لوحة Code
+let currentCodePath = '';
 
 const API_BASE = '/api';
 
@@ -46,12 +46,17 @@ const repoUserEl = document.getElementById('repoUser');
 const repoProjectEl = document.getElementById('repoProject');
 const codeTabBtn = document.getElementById('codeTabBtn');
 const codePanel = document.getElementById('codePanel');
+const schematicPanel = document.getElementById('schematicPanel');
+const issuesPanel = document.getElementById('issuesPanel');
+const pullsPanel = document.getElementById('pullsPanel');
 const codeBreadcrumb = document.getElementById('codeBreadcrumb');
 const codeFileList = document.getElementById('codeFileList');
 const editorContainer = document.getElementById('editorContainer');
 const backToCodeBtn = document.getElementById('backToCodeBtn');
 const addFileBtnRepo = document.getElementById('addFileBtnRepo');
 const addFolderBtnRepo = document.getElementById('addFolderBtnRepo');
+const contentTabs = document.querySelectorAll('.content-tab');
+const contentArea = document.querySelector('.content-area');
 const projectModal = document.getElementById('projectModal');
 const projectNameInput = document.getElementById('projectName');
 const templateSelect = document.getElementById('templateSelect');
@@ -237,8 +242,7 @@ function switchProject(projectId) {
     codePanel.style.display = 'flex';
     editorContainer.style.display = 'none';
     currentCodePath = '';
-    renderCodePanel();
-
+    switchContentTab('code');
     updateBreadcrumb();
 }
 
@@ -361,7 +365,6 @@ function renderCodePanel() {
     codeBreadcrumb.innerHTML = '';
     codeFileList.innerHTML = '';
 
-    // Breadcrumb
     const bc = document.createElement('div');
     bc.className = 'breadcrumb';
     bc.innerHTML = `<span class="breadcrumb-item" onclick="codeNavigate('')">الجذر</span>`;
@@ -420,15 +423,19 @@ function codeNavigate(path) {
 
 function openFileFromCode(fileId) {
     openFileInTab(fileId);
-    codePanel.style.display = 'none';
+    // إخفاء شريط اللوحات ومنطقة المحتوى وإظهار المحرر
+    document.querySelector('.content-tabs').style.display = 'none';
+    document.querySelector('.content-area').style.display = 'none';
     editorContainer.style.display = 'flex';
 }
 
 function backToCode() {
     saveCurrentFile();
+    // إظهار شريط اللوحات ومنطقة المحتوى مرة أخرى
+    document.querySelector('.content-tabs').style.display = 'flex';
+    document.querySelector('.content-area').style.display = 'flex';
     editorContainer.style.display = 'none';
-    codePanel.style.display = 'flex';
-    renderCodePanel();
+    switchContentTab('code');
 }
 
 // ===== شجرة الملفات (الشريط الجانبي) =====
@@ -898,6 +905,34 @@ function initResultsWaveSplitter() {
     });
 }
 
+// ===== تبديل اللوحات =====
+function switchContentTab(panelId) {
+    // إخفاء كل اللوحات
+    const panels = document.querySelectorAll('.panel-content');
+    panels.forEach(p => p.style.display = 'none');
+    // إظهار اللوحة المطلوبة
+    const panelMap = {
+        code: codePanel,
+        schematic: schematicPanel,
+        issues: issuesPanel,
+        pulls: pullsPanel
+    };
+    if (panelMap[panelId]) {
+        panelMap[panelId].style.display = 'flex';
+    }
+    // تحديث التبويبات
+    contentTabs.forEach(tab => {
+        tab.classList.remove('active');
+        if (tab.dataset.panel === panelId) tab.classList.add('active');
+    });
+    // إخفاء المحرر عند التبديل
+    editorContainer.style.display = 'none';
+    // إذا كود، تحديث لوحة Code
+    if (panelId === 'code') {
+        renderCodePanel();
+    }
+}
+
 // ===== تحديث الواجهة العامة =====
 function updateUI() {
     if (isLoggedIn()) {
@@ -948,9 +983,14 @@ async function init() {
     projectsTabBtn.addEventListener('click', () => showSidebarTab('projects'));
     filesTabBtn.addEventListener('click', () => showSidebarTab('files'));
     backToCodeBtn.addEventListener('click', backToCode);
-    codeTabBtn.addEventListener('click', backToCode);
-
     repoUserEl.addEventListener('click', () => showSidebarTab('projects'));
+
+    // ربط أزرار التبويبات
+    contentTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            switchContentTab(tab.dataset.panel);
+        });
+    });
 
     initVerticalSplitter();
     initBottomSplitter();
@@ -959,13 +999,23 @@ async function init() {
     showSidebarTab('projects');
 }
 
-// دالة النقر على اسم المشروع (تستدعى من inline onclick)
 function showRepoCode() {
     if (currentProjectId && openProjects[currentProjectId]) {
         switchProject(currentProjectId);
     }
 }
-window.showRepoCode = showRepoCode;
+
+function showUnitDescription(unitId) {
+    const descriptions = {
+        pc: 'PC (Program Counter) – يحمل عنوان التعليمات الحالية، يزداد بـ 4 بعد كل تعليمة.',
+        imem: 'Instruction Memory – تخزن التعليمات، تُقرأ عند كل دورة ساعة.',
+        rf: 'Register File – 16 سجلًا (R0-R15)، قراءة غير متزامنة وكتابة على الحافة الصاعدة.',
+        alu: 'ALU – ينفذ العمليات الحسابية (add, sub) والمنطقية (and, or, xor, slt) ويمد إشارة zero.',
+        dmem: 'Data Memory – تُستخدم لعمليات القراءة والكتابة للبيانات.',
+        ctrl: 'Control Unit – تولد إشارات التحكم بناءً على opcode وfunct.'
+    };
+    alert(descriptions[unitId] || 'لا يوجد وصف');
+}
 
 window.showAuthModal = showAuthModal;
 window.hideAuthModal = hideAuthModal;
@@ -978,5 +1028,7 @@ window.submitProject = submitProject;
 window.backToCode = backToCode;
 window.codeNavigate = codeNavigate;
 window.openFileFromCode = openFileFromCode;
+window.showRepoCode = showRepoCode;
+window.showUnitDescription = showUnitDescription;
 
 init();

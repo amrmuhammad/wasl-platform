@@ -1,0 +1,242 @@
+% !TeX program = XeLaTeX
+\documentclass[12pt,a4paper]{report}
+
+\usepackage{fontspec}
+\usepackage{xcolor}
+\definecolor{mainblue}{RGB}{0,102,153}
+
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=mainblue,
+  urlcolor=mainblue,
+  citecolor=mainblue
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist[itemize]{label=--, leftmargin=*}
+\setlist[enumerate]{label=\arabic*., leftmargin=*}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{mainblue}}
+  {\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{mainblue}}
+  {\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection}{1em}{}
+
+\usepackage{polyglossia}
+\setmainlanguage{arabic}
+\setotherlanguage{english}
+
+\setmainfont{Amiri}[Script=Arabic, Scale=1.1]
+\newfontfamily\arabicfont[Script=Arabic]{Amiri}
+\newfontfamily\englishfont{Latin Modern Roman}
+\newfontfamily\arabicfonttt[Script=Arabic]{Amiri}
+\setmonofont{Latin Modern Mono}
+
+\begin{document}
+
+% ============ صفحة العنوان ============
+\begin{titlepage}
+\centering
+{\Huge\bfseries\color{mainblue} وثيقة تصميم المعالج\par}
+\vspace{0.5cm}
+{\LARGE Honeybee – معالج أحادي الدورة مخصص\par}
+\vspace{1.5cm}
+{\Large الإصدار 1.0\par}
+\vspace{0.5cm}
+{\Large التاريخ: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large المالك: \_\_\_\_\_\_\_\_\_\_\_\_\par}
+\vspace{0.5cm}
+{\Large الحالة: مسودة للمراجعة\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============ 1. المقدمة ============
+\chapter{المقدمة}
+هذه الوثيقة توضح التصميم المعماري والدقيق للمعالج \textbf{Honeybee}، وهو معالج تعليمي/بحثي بسيط أحادي الدورة (Single-cycle) مصمم خصيصًا لبيئة منصة وَصْل. الهدف هو توفير مرجع واضح للمطورين والباحثين لفهم البنية وتوسيعها لاحقًا.
+
+\section{الأهداف}
+\begin{itemize}
+    \item توفير معالج بسيط يمكن تنفيذه على FPGA ومحاكاته في المنصة.
+    \item دعم مجموعة تعليمات أساسية تغطي العمليات الحسابية والمنطقية ونقل البيانات والتحكم.
+    \item توفير أساس تعليمي لفهم مبادئ تصميم المعالجات.
+\end{itemize}
+
+\section{النطاق}
+يشمل هذا التصميم:
+\begin{itemize}
+    \item وحدة المعالجة المركزية (CPU) كاملة مع datapath والتحكم.
+    \item ذاكرة تعليمات وذاكرة بيانات منفصلتان (Harvard).
+    \item مجموعة تعليمات RISC-like مبسطة.
+    \item بيئة اختبار أولية.
+\end{itemize}
+لا يشمل:
+\begin{itemize}
+    \item خطوط أنابيب (Pipelining).
+    \item وحدات طرفية متقدمة.
+    \item معالجة المقاطعات.
+\end{itemize}
+
+% ============ 2. المواصفات العامة ============
+\chapter{المواصفات العامة}
+
+\section{الخصائص الرئيسية}
+\begin{itemize}
+    \item \textbf{حجم الكلمة:} 32 بت.
+    \item \textbf{عدد السجلات:} 16 سجلًا عامًا (R0-R15)، حيث R0 يعادل صفر دائمًا.
+    \item \textbf{معمارية الذاكرة:} Harvard (ذاكرة تعليمات منفصلة عن البيانات).
+    \item \textbf{حجم ذاكرة التعليمات:} 64 كلمة (قابلة للتوسع).
+    \item \textbf{حجم ذاكرة البيانات:} 256 كلمة (قابلة للتوسع).
+    \item \textbf{التنفيذ:} Single-cycle – كل تعليمة تكتمل في دورة ساعة واحدة.
+\end{itemize}
+
+\section{نموذج البرمجة}
+\begin{itemize}
+    \item \textbf{عداد البرنامج (PC):} 32 بت، يزداد بـ 4 بعد كل تعليمة (كلمة واحدة = 4 بايت).
+    \item \textbf{السجلات:} R0-R15، قراءة غير متزامنة، كتابة على حافة الساعة.
+    \item \textbf{الأعلام:} إشارة Zero فقط (تستخدم للقفزات الشرطية).
+\end{itemize}
+
+% ============ 3. مجموعة التعليمات ============
+\chapter{مجموعة التعليمات (ISA)}
+
+\section{التنسيقات}
+\begin{itemize}
+    \item \textbf{R-type:} \texttt{opcode (6) | rs (4) | rt (4) | rd (4) | funct (14)}
+    \item \textbf{I-type:} \texttt{opcode (6) | rs (4) | rd (4) | immediate (18)}
+    \item \textbf{J-type:} \texttt{opcode (6) | target (26)}
+\end{itemize}
+
+\section{التعليمات المدعومة}
+
+\subsection{التعليمات الحسابية والمنطقية}
+\begin{center}
+\begin{tabular}{|p{0.2\textwidth}|p{0.2\textwidth}|p{0.5\textwidth}|}
+\hline
+\textbf{التعليمة} & \textbf{النوع} & \textbf{الوظيفة} \\
+\hline
+\textenglish{add} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] + R[rt]} \\
+\hline
+\textenglish{sub} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] - R[rt]} \\
+\hline
+\textenglish{and} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] \& R[rt]} \\
+\hline
+\textenglish{or}  & \textenglish{R-type} & \textenglish{R[rd] = R[rs] | R[rt]} \\
+\hline
+\textenglish{xor} & \textenglish{R-type} & \textenglish{R[rd] = R[rs] \textasciicircum{} R[rt]} \\
+\hline
+\textenglish{slt} & \textenglish{R-type} & \textenglish{R[rd] = (R[rs] < R[rt]) ? 1 : 0} \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{تعليمات نقل البيانات}
+\begin{center}
+\begin{tabular}{|p{0.2\textwidth}|p{0.2\textwidth}|p{0.5\textwidth}|}
+\hline
+\textbf{التعليمة} & \textbf{النوع} & \textbf{الوظيفة} \\
+\hline
+\textenglish{lw} & \textenglish{I-type} & \textenglish{R[rd] = Mem[R[rs] + sign\_ext(imm)]} \\
+\hline
+\textenglish{sw} & \textenglish{I-type} & \textenglish{Mem[R[rs] + sign\_ext(imm)] = R[rd]} \\
+\hline
+\textenglish{addi} & \textenglish{I-type} & \textenglish{R[rd] = R[rs] + sign\_ext(imm)} \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{تعليمات التحكم}
+\begin{center}
+\begin{tabular}{|p{0.2\textwidth}|p{0.2\textwidth}|p{0.5\textwidth}|}
+\hline
+\textbf{التعليمة} & \textbf{النوع} & \textbf{الوظيفة} \\
+\hline
+\textenglish{beq} & \textenglish{I-type} & \textenglish{if (R[rs] == R[rd]) PC = PC + sign\_ext(imm)*4} \\
+\hline
+\textenglish{j}   & \textenglish{J-type} & \textenglish{PC = {PC[31:28], target, 2'b00}} \\
+\hline
+\end{tabular}
+\end{center}
+
+% ============ 4. المعمارية الدقيقة ============
+\chapter{المعمارية الدقيقة}
+
+\section{نظرة عامة على datapath}
+المسار يتكون من:
+\begin{enumerate}
+    \item \textbf{جلب التعليمات (IF):} قراءة PC ثم جلب التعليمات من ذاكرة التعليمات.
+    \item \textbf{فك الترميز (ID):} استخراج حقول التعليمات وقراءة السجلات.
+    \item \textbf{التنفيذ (EX):} تنفيذ العملية في ALU باستخدام المعاملات.
+    \item \textbf{الوصول للذاكرة (MEM):} قراءة أو كتابة ذاكرة البيانات.
+    \item \textbf{الكتابة (WB):} كتابة النتيجة في السجل.
+\end{enumerate}
+
+\section{الوحدات الرئيسية}
+\begin{itemize}
+    \item \textbf{PC Register:} يخزن عنوان التعليمات الحالي.
+    \item \textbf{Instruction Memory:} تحتوي على البرنامج.
+    \item \textbf{Register File:} 16 سجلًا، قراءتان وكتابة واحدة.
+    \item \textbf{ALU:} ينفذ العمليات الحسابية/المنطقية.
+    \item \textbf{Control Unit:} يولد إشارات التحكم.
+    \item \textbf{Sign Extend:} يمدد الإزاحات والقيم الفورية.
+    \item \textbf{Data Memory:} للبيانات.
+    \item \textbf{Multiplexers:} لاختيار مصادر البيانات.
+\end{itemize}
+
+\section{إشارات التحكم}
+\begin{itemize}
+    \item \texttt{reg\_write}: السماح بالكتابة في السجل.
+    \item \texttt{alu\_op}: تشفير عملية ALU.
+    \item \texttt{alu\_src}: اختيار معامل ALU الثاني (سجل أو immediate).
+    \item \texttt{mem\_read}, \texttt{mem\_write}: عمليات الذاكرة.
+    \item \texttt{branch}, \texttt{jump}: إشارات القفز.
+\end{itemize}
+
+% ============ 5. خطة التحقق ============
+\chapter{خطة التحقق}
+\begin{enumerate}
+    \item اختبار كل وحدة على حدة (ALU، Register File، Control Unit).
+    \item اختبار التكامل للتعليمات الأساسية.
+    \item برنامج اختبار بسيط: \texttt{addi r1, r0, 5} ثم \texttt{addi r2, r0, 3} ثم \texttt{add r3, r1, r2}.
+    \item فحص الموجات للتأكد من صحة الإشارات.
+    \item (مستقبلاً) اختبار على FPGA.
+\end{enumerate}
+
+% ============ 6. ملخص وحدات Verilog ============
+\chapter{ملخص وحدات Verilog}
+\begin{itemize}
+    \item \texttt{alu.v} – وحدة الحساب والمنطق.
+    \item \texttt{register\_file.v} – ملف السجلات.
+    \item \texttt{control\_unit.v} – وحدة التحكم.
+    \item \texttt{instruction\_memory.v} – ذاكرة التعليمات.
+    \item \texttt{data\_memory.v} – ذاكرة البيانات.
+    \item \texttt{cpu\_top.v} – تكامل جميع الوحدات.
+    \item \texttt{cpu\_tb.v} – بيئة الاختبار.
+\end{itemize}
+
+% ============ 7. خاتمة ============
+\chapter{خاتمة}
+يمثل هذا التصميم أساسًا لمعالج تعليمي بسيط. يمكن توسيعه لاحقًا بإضافة خطوط أنابيب، مقاطعات، ووحدات طرفية.
+
+\end{document}
