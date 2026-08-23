@@ -7,6 +7,7 @@
     --text: #1a1a2e;
     --error: #c0392b;
     --success: #27ae60;
+    --warning: #f39c12;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -133,7 +134,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
 }
 .project-delete-btn:hover { color: var(--error); }
 
-/* شجرة الملفات */
 #fileTree { flex: 1; overflow-y: auto; }
 .folder { margin-bottom: 0.2rem; }
 .folder-header {
@@ -201,7 +201,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     min-width: 0;
 }
 
-/* Repo header */
 .repo-header {
     display: flex;
     align-items: center;
@@ -219,17 +218,10 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     font-weight: bold;
     color: var(--primary);
 }
-.repo-identity span {
-    cursor: pointer;
-}
-.repo-identity span:hover {
-    text-decoration: underline;
-}
+.repo-identity span { cursor: pointer; }
+.repo-identity span:hover { text-decoration: underline; }
 .repo-sep { color: #999; }
-.repo-actions {
-    display: flex;
-    gap: 0.5rem;
-}
+.repo-actions { display: flex; gap: 0.5rem; }
 .repo-actions button {
     background-color: var(--primary);
     color: white;
@@ -241,7 +233,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
 }
 .repo-actions button:hover { background-color: var(--primary-dark); }
 
-/* شريط اللوحات */
 .content-tabs {
     display: flex;
     background: #f1f5f9;
@@ -264,7 +255,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     font-weight: bold;
 }
 
-/* منطقة المحتوى */
 .content-area {
     flex: 1;
     display: flex;
@@ -278,11 +268,8 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     flex-direction: column;
     min-height: 0;
 }
-.panel-content.active {
-    display: flex;
-}
+.panel-content.active { display: flex; }
 
-/* اللوحات المؤقتة */
 .placeholder-panel {
     flex: 1;
     display: flex;
@@ -292,7 +279,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     color: #999;
 }
 
-/* المخطط */
 .schematic-container {
     padding: 1rem;
     overflow: auto;
@@ -318,19 +304,10 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     cursor: pointer;
     transition: background 0.2s;
 }
-.unit-card:hover {
-    background: #e3eaf2;
-}
-.unit-card h4 {
-    margin-bottom: 0.3rem;
-    color: var(--primary);
-}
-.unit-card p {
-    font-size: 0.85rem;
-    color: #555;
-}
+.unit-card:hover { background: #e3eaf2; }
+.unit-card h4 { margin-bottom: 0.3rem; color: var(--primary); }
+.unit-card p { font-size: 0.85rem; color: #555; }
 
-/* Breadcrumb */
 .breadcrumb {
     display: flex;
     align-items: center;
@@ -361,7 +338,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     margin-inline-start: auto;
 }
 
-/* Editor Container */
 .editor-container {
     flex: 1;
     display: flex;
@@ -523,7 +499,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     min-width: 600px;
 }
 
-/* Modal */
 .modal {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -561,7 +536,6 @@ header small { opacity: 0.9; font-size: 0.85rem; }
 .modal-content button:hover { background-color: var(--primary-dark); }
 .modal-close { float: left; cursor: pointer; font-size: 1.2rem; color: #999; }
 
-/* أنماط لوحة Animation */
 .animation-container {
     flex: 1;
     display: flex;
@@ -585,9 +559,7 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     cursor: pointer;
     font-size: 0.9rem;
 }
-.animation-controls button:hover {
-    background-color: var(--primary-dark);
-}
+.animation-controls button:hover { background-color: var(--primary-dark); }
 .animation-svg-container {
     flex: 1;
     border: 1px solid var(--border);
@@ -609,14 +581,12 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     stroke-width: 2;
 }
 
-/* جعل المحرر عموديًا بحيث يكون breadcrumb أعلى المحرر */
 #editorView {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
 }
-
 #editorView .editor-area {
     flex: 1;
     min-height: 0;
@@ -624,8 +594,114 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     flex-direction: column;
 }
 
+/* ============================================================
+   تنسيق لوحة السرد القصصي (Narrative Panel)
+   ============================================================ */
+
+.animation-layout {
+    display: flex;
+    flex-direction: row;
+    gap: 0;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+}
+
+.animation-left {
+    flex: 2;
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem;
+    min-width: 0;
+}
+
+.animation-right {
+    flex: 1;
+    background: #f8fafc;
+    border-left: 1px solid var(--border);
+    padding: 0.5rem 1rem;
+    overflow-y: auto;
+    min-width: 250px;
+    max-height: 100%;
+}
+
+.animation-right h4 {
+    margin-top: 0;
+    color: var(--primary);
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: 0.3rem;
+}
+
+#narrativeContent {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: #333;
+    font-family: "Amiri", "Cairo", sans-serif;
+}
+
+#narrativeContent p {
+    margin: 0.5rem 0;
+}
+
+#narrativeContent .step {
+    background: white;
+    border-radius: 8px;
+    padding: 0.8rem;
+    margin-bottom: 0.8rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border-right: 4px solid var(--primary);
+}
+
+#narrativeContent .step .title {
+    font-weight: bold;
+    color: var(--primary);
+}
+
+#narrativeContent .step .detail {
+    font-size: 0.85rem;
+    color: #555;
+}
+
+#narrativeContent .step .match-pass {
+    color: #27ae60;
+    font-weight: bold;
+}
+
+#narrativeContent .step .match-fail {
+    color: #c0392b;
+    font-weight: bold;
+}
+
+#narrativeContent .step .match-info {
+    color: #f39c12;
+    font-weight: bold;
+}
+
+#narrativeContent .summary {
+    background: #eaf4ea;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 0.5rem;
+    border: 1px solid #27ae60;
+}
+
+#narrativeContent .summary.fail {
+    background: #fde8e8;
+    border-color: #c0392b;
+}
+
+/* للشاشات الصغيرة */
 @media (max-width: 768px) {
     .container { flex-direction: column; }
     .sidebar { width: 100%; flex-direction: row; align-items: center; flex-wrap: wrap; }
     .splitter-vertical { display: none; }
+    .animation-layout {
+        flex-direction: column;
+    }
+    .animation-right {
+        border-left: none;
+        border-top: 1px solid var(--border);
+        max-height: 300px;
+        min-width: unset;
+    }
 }

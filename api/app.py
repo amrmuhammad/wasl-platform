@@ -388,18 +388,27 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     token = credentials.credentials
+    logger.debug(f"محاولة التحقق من التوكن: {token[:20]}...")
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id = int(payload.get("sub"))
         if user_id is None:
+            logger.warning("التوكن لا يحتوي على معرف المستخدم")
             raise credentials_exception
-    except Exception:
-        logger.warning("فشل فك ترميز JWT")
+    except jwt.ExpiredSignatureError:
+        logger.warning("التوكن منتهي الصلاحية")
+        raise credentials_exception
+    except jwt.InvalidTokenError as e:
+        logger.warning(f"توكن غير صالح: {e}")
+        raise credentials_exception
+    except Exception as e:
+        logger.warning(f"فشل فك ترميز JWT: {e}")
         raise credentials_exception
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         logger.warning(f"المستخدم صاحب المعرف {user_id} غير موجود")
         raise credentials_exception
+    logger.debug(f"تم التحقق من المستخدم: {user.email}")
     return user
 
 # ===== نماذج Pydantic =====
@@ -445,78 +454,211 @@ class SimulateRequest(BaseModel):
     top_module: Optional[str] = "testbench"
 
 def parse_vcd(vcd_path: Path) -> dict:
-    logger.info(f"تحليل ملف VCD: {vcd_path}")
+    """تحليل ملف VCD واستخراج الإشارات والقيم مع سجلات تفصيلية"""
+    logger.info(f"📂 بدء تحليل ملف VCD: {vcd_path}")
+    
+    try:
+        file_size = vcd_path.stat().st_size
+        logger.info(f"   حجم الملف: {file_size} بايت")
+    except Exception as e:
+        logger.warning(f"   لا يمكن قراءة حجم الملف: {e}")
+    
     signals = {}
     current_time = 0
     max_time = 0
     var_defs = {}
-
-    with open(vcd_path, 'r', encoding='utf-8') as f:
-        for line in f:
-            line = line.strip()
-            if line.startswith('$var'):
-                parts = line.split()
-                if len(parts) >= 5:
-                    width = int(parts[2])
-                    code = parts[3]
-                    name = parts[4]
-                    var_defs[code] = (name, width)
-                    signals[name] = {'name': name, 'width': width, 'values': []}
-                continue
-            if line.startswith('$end'):
-                continue
-            if line.startswith('#'):
-                current_time = int(line[1:])
-                max_time = max(max_time, current_time)
-                continue
-            if line and not line.startswith('$'):
-                tokens = line.split()
-                for token in tokens:
-                    if not token:
-                        continue
-                    code = token[-1]
-                    if code in var_defs:
-                        name, width = var_defs[code]
-                        value_str = token[:-1]
-                        if value_str.startswith(('b', 'B')):
-                            value_str = value_str[1:]
-                        if len(value_str) < width and all(c in '01' for c in value_str):
-                            value_str = value_str.rjust(width, '0')
-                        signals[name]['values'].append((current_time, value_str))
-
-    signal_list = []
-    for name, data in signals.items():
-        data['values'].sort(key=lambda x: x[0])
-        width = data.get('width', 1)
-        signal_list.append({
-            'name': name,
-            'width': width,
-            'values': data['values']
-        })
-        if width > 1:
-            for bit_idx in range(width):
-                bit_name = f"{name}[{bit_idx}]"
-                bit_values = []
-                for t, val in data['values']:
-                    if len(val) >= width:
-                        bit_val = val[width - 1 - bit_idx]
-                    else:
-                        bit_val = '0'
-                    bit_values.append((t, bit_val))
-                signal_list.append({
-                    'name': bit_name,
-                    'width': 1,
-                    'values': bit_values
-                })
-
-    logger.debug(f"تم استخراج {len(signal_list)} إشارة")
-    return {'signals': signal_list, 'max_time': max_time}
+    line_count = 0
+    signal_count = 0
+    value_count = 0
+    
+    try:
+        with open(vcd_path, 'r', encoding='utf-8', errors='ignore') as f:
+            logger.debug("   بدء قراءة الملف...")
+            
+            for line in f:
+                line_count += 1
+                line = line.strip()
+                
+                # تسجيل الأسطر الأولى للتشخيص
+                if line_count <= 20:
+                    logger.debug(f"   السطر {line_count}: {line[:100]}")
+                
+                if not line:
+                    continue
+                
+                # قراءة تعريفات الإشارات
+                if line.startswith('$var'):
+                    parts = line.split()
+                    if len(parts) >= 5:
+                        try:
+                            width = int(parts[2])
+                            code = parts[3]
+                            # اسم الإشارة قد يحتوي على أجزاء متعددة
+                            name_parts = []
+                            j = 4
+                            while j < len(parts) and parts[j] != '$end':
+                                name_parts.append(parts[j])
+                                j += 1
+                            name = ''.join(name_parts)
+                            
+                            var_defs[code] = (name, width)
+                            signals[name] = {'name': name, 'width': width, 'values': []}
+                            signal_count += 1
+                            
+                            if signal_count <= 50:
+                                logger.debug(f"   ✅ تعريف إشارة: {name} (ID: {code}, العرض: {width})")
+                            elif signal_count == 51:
+                                logger.debug("   ... والمزيد من الإشارات (تم إيقاف التسجيل للاختصار)")
+                            
+                        except Exception as e:
+                            logger.warning(f"   ⚠️ خطأ في قراءة تعريف الإشارة: {e} (السطر: {line[:100]})")
+                    continue
+                
+                # تجاهل سطور $end
+                if line.startswith('$end'):
+                    continue
+                
+                # قراءة الزمن
+                if line.startswith('#'):
+                    try:
+                        current_time = int(line[1:])
+                        if current_time > max_time:
+                            max_time = current_time
+                    except ValueError:
+                        logger.warning(f"   ⚠️ خطأ في قراءة الزمن: {line}")
+                    continue
+                
+                # قراءة قيم الإشارات
+                if line and not line.startswith('$'):
+                    tokens = line.split()
+                    for token in tokens:
+                        if not token:
+                            continue
+                        # آخر حرف هو معرف الإشارة
+                        if len(token) >= 2:
+                            code = token[-1]
+                            value_str = token[:-1]
+                            
+                            if code in var_defs:
+                                name, width = var_defs[code]
+                                # معالجة القيمة
+                                if value_str.startswith(('b', 'B')):
+                                    value_str = value_str[1:]
+                                if value_str.startswith(('r', 'R')):
+                                    value_str = value_str[1:]
+                                # padding إذا لزم الأمر
+                                if len(value_str) < width and all(c in '01xz' for c in value_str):
+                                    value_str = value_str.rjust(width, '0')
+                                signals[name]['values'].append((current_time, value_str))
+                                value_count += 1
+                            else:
+                                # قد تكون إشارة لم تُعرّف بعد
+                                if value_count < 100:
+                                    logger.debug(f"   ⚠️ معرف غير معروف: {code} (القيمة: {value_str})")
+                        else:
+                            # قد تكون قيمة مفردة بدون معرف (نادراً)
+                            pass
+        
+        # ترتيب القيم حسب الزمن
+        for name, data in signals.items():
+            data['values'].sort(key=lambda x: x[0])
+        
+        logger.info(f"📊 إحصاءات تحليل VCD:")
+        logger.info(f"   - عدد الأسطر المعالجة: {line_count}")
+        logger.info(f"   - الإشارات المعرفة: {signal_count}")
+        logger.info(f"   - قيم الإشارات المسجلة: {value_count}")
+        logger.info(f"   - أقصى زمن: {max_time}")
+        
+        # طباعة عينات من الإشارات المستهدفة للتشخيص
+        target_signals = ['pc_reg', 'instruction', 'alu_result', 'write_data', 'reg_write']
+        logger.info("🔍 عينات الإشارات المستهدفة:")
+        found_targets = []
+        for target in target_signals:
+            if target in signals:
+                values = signals[target]['values']
+                if values:
+                    logger.info(f"   - {target}: {len(values)} عينة")
+                    for idx, (t, v) in enumerate(values[:5]):
+                        logger.info(f"     [{idx}] t={t}, v='{v}' (طول: {len(v)})")
+                    found_targets.append(target)
+                else:
+                    logger.info(f"   - {target}: موجودة ولكن لا توجد عينات")
+            else:
+                logger.info(f"   - {target}: غير موجودة في ملف VCD")
+        
+        if not found_targets:
+            logger.warning("⚠️ لم يتم العثور على أي من الإشارات المستهدفة في ملف VCD")
+            # طباعة بعض الإشارات المتوفرة
+            sample_signals = list(signals.keys())[:20]
+            logger.info(f"   الإشارات المتوفرة (أول 20): {sample_signals}")
+        
+        # بناء قائمة الإشارات النهائية
+        signal_list = []
+        for name, data in signals.items():
+            width = data.get('width', 1)
+            signal_list.append({
+                'name': name,
+                'width': width,
+                'values': data['values']
+            })
+            # إضافة الإشارات الفرعية للـ multi-bit
+            if width > 1:
+                for bit_idx in range(width):
+                    bit_name = f"{name}[{bit_idx}]"
+                    bit_values = []
+                    for t, val in data['values']:
+                        if len(val) >= width:
+                            bit_val = val[width - 1 - bit_idx] if val[width - 1 - bit_idx] in '01xz' else '0'
+                        else:
+                            bit_val = '0'
+                        bit_values.append((t, bit_val))
+                    signal_list.append({
+                        'name': bit_name,
+                        'width': 1,
+                        'values': bit_values
+                    })
+        
+        logger.info(f"✅ اكتمل تحليل VCD بنجاح (إجمالي الإشارات: {len(signal_list)})")
+        return {
+            'signals': signal_list,
+            'max_time': max_time
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ خطأ في تحليل ملف VCD: {str(e)}")
+        import traceback
+        logger.error(traceback.format_exc())
+        return None
 
 def run_docker_simulation(design_dir: Path, design_files: List[str], top_module: str):
+    """تشغيل المحاكاة داخل حاوية Docker مع سجلات تفصيلية"""
+    logger.info("=" * 60)
+    logger.info("🔄 بدء تشغيل المحاكاة (Docker)")
+    logger.info(f"   عدد الملفات: {len(design_files)}")
+    logger.info(f"   المجلد: {design_dir}")
+    logger.info(f"   الوحدة العليا: {top_module}")
+    
+    # تسجيل الملفات
+    for f in design_files:
+        file_path = design_dir / f
+        if file_path.exists():
+            logger.debug(f"   - {f} ({file_path.stat().st_size} بايت)")
+        else:
+            logger.warning(f"   - {f} (غير موجود)")
+    
+    # التحقق من Docker
+    try:
+        docker_version = subprocess.run(["docker", "--version"], capture_output=True, text=True)
+        logger.debug(f"   Docker: {docker_version.stdout.strip()}")
+    except Exception as e:
+        logger.warning(f"   ⚠️ لا يمكن التحقق من Docker: {e}")
+    
+    # تحديد نوع المحاكاة
     vhdl_extensions = {".vhd", ".vhdl"}
     is_vhdl = any(Path(f).suffix.lower() in vhdl_extensions for f in design_files)
-    logger.info(f"بدء المحاكاة، النوع: {'VHDL' if is_vhdl else 'Verilog'}")
-
+    logger.info(f"   نوع الملفات: {'VHDL' if is_vhdl else 'Verilog'}")
+    
+    # بناء أمر المحاكاة
     if is_vhdl:
         if top_module in (None, "", "testbench"):
             tb_file = None
@@ -527,8 +669,11 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
                     break
             if tb_file:
                 top_module = Path(tb_file).stem
+                logger.info(f"   تم اكتشاف testbench: {top_module}")
             else:
                 top_module = Path(design_files[0]).stem
+                logger.info(f"   استخدام الملف الأول كوحدة عليا: {top_module}")
+        
         analyze_cmd_parts = []
         for f in design_files:
             analyze_cmd_parts.append(f"ghdl -a {f}")
@@ -538,9 +683,10 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
         compile_cmd = f"{analyze_cmd} && {elaborate_cmd} && {run_cmd}"
     else:
         compile_cmd = f"iverilog -o sim " + " ".join(design_files) + " && vvp sim"
-
-    logger.debug(f"أمر المحاكاة: {compile_cmd}")
-
+    
+    logger.info(f"🛠️ أمر المحاكاة: {compile_cmd}")
+    
+    # تشغيل Docker
     docker_cmd = [
         "docker", "run", "--rm",
         "-v", f"{design_dir}:/workdir",
@@ -548,62 +694,143 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
         DOCKER_IMAGE,
         "sh", "-c", compile_cmd
     ]
-
+    
+    logger.info(f"🐳 أمر Docker: {' '.join(docker_cmd)}")
+    
     try:
         result = subprocess.run(docker_cmd, capture_output=True, text=True, timeout=60, check=False)
         stdout = result.stdout
         stderr = result.stderr
-        logger.debug(f"stdout: {stdout}")
-        logger.debug(f"stderr: {stderr}")
+        
+        logger.info(f"📊 نتائج المحاكاة:")
+        logger.info(f"   - returncode: {result.returncode}")
+        logger.info(f"   - stdout: {len(stdout)} حرف")
+        logger.info(f"   - stderr: {len(stderr)} حرف")
+        
+        # تسجيل مخرجات المحاكاة (أول 500 حرف)
+        if stdout:
+            logger.debug(f"   stdout (أول 500 حرف):\n{stdout[:500]}")
+        if stderr:
+            logger.debug(f"   stderr (أول 500 حرف):\n{stderr[:500]}")
+        
+        # البحث عن ملفات VCD
+        vcd_files = list(design_dir.glob("*.vcd"))
         vcd_size = 0
-        for vcd in design_dir.glob("*.vcd"):
+        for vcd in vcd_files:
             vcd_size += vcd.stat().st_size
-        logger.info(f"اكتملت المحاكاة، حجم VCD: {vcd_size}")
+            logger.info(f"   ✅ ملف VCD موجود: {vcd.name} (حجمه: {vcd.stat().st_size} بايت)")
+        
+        if not vcd_files:
+            logger.warning("   ❌ لم يتم العثور على أي ملف VCD")
+            # البحث في المجلد بأكمله
+            all_vcd = list(design_dir.rglob("*.vcd"))
+            if all_vcd:
+                logger.info(f"   🔍 تم العثور على ملفات VCD في مسارات فرعية: {[str(p) for p in all_vcd]}")
+        
+        logger.info("✅ اكتملت المحاكاة")
+        logger.info("=" * 60)
         return stdout, stderr, vcd_size
     except subprocess.TimeoutExpired:
-        logger.error("انتهت مهلة المحاكاة")
+        logger.error("⏰ انتهت مهلة المحاكاة (60 ثانية)")
         return "", "انتهت مهلة المحاكاة (60 ثانية).", 0
     except Exception as e:
-        logger.error(f"خطأ أثناء المحاكاة: {e}")
+        logger.error(f"❌ خطأ أثناء المحاكاة: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
         return "", f"خطأ: {e}", 0
 
 @app.post("/api/simulate")
 async def simulate(request: SimulateRequest):
-    logger.info(f"استقبال طلب محاكاة بـ {len(request.files)} ملف")
+    """نقطة نهاية تشغيل المحاكاة مع سجلات تفصيلية"""
+    logger.info("=" * 80)
+    logger.info("🔧 طلب محاكاة جديد")
+    logger.info(f"   - عدد الملفات: {len(request.files)}")
+    
+    # تسجيل أسماء الملفات
+    file_names = [f.name for f in request.files]
+    logger.info(f"   - الملفات: {file_names}")
+    
+    # تسجيل محتوى الملف الأول للتشخيص
+    if request.files:
+        first_file = request.files[0]
+        logger.info(f"   - الملف الأول: {first_file.name}")
+        content_preview = first_file.content[:200] if len(first_file.content) > 200 else first_file.content
+        logger.info(f"   - محتوى الملف الأول (200 حرف):\n{content_preview}...")
+    
     if not request.files:
+        logger.error("❌ لا توجد ملفات في الطلب")
         raise HTTPException(status_code=400, detail="يجب إرسال ملف واحد على الأقل")
-
+    
+    # التحقق من الامتدادات
     allowed_extensions = {".v", ".sv", ".vh", ".vhd", ".vhdl"}
     for f in request.files:
         ext = Path(f.name).suffix.lower()
         if ext not in allowed_extensions:
+            logger.warning(f"   ⚠️ ملف غير مدعوم: {f.name} (الامتداد: {ext})")
             raise HTTPException(status_code=400, detail=f"الملف {f.name} له امتداد غير مدعوم")
         if len(f.content) > MAX_FILE_SIZE:
+            logger.warning(f"   ⚠️ ملف كبير جداً: {f.name} ({len(f.content)} بايت)")
             raise HTTPException(status_code=413, detail=f"الملف {f.name} يتجاوز الحد الأقصى")
-
+    
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_path = Path(tmpdir)
+        logger.info(f"📂 المجلد المؤقت: {tmp_path}")
         design_files = []
+        
         for f in request.files:
             file_path = tmp_path / f.name
+            # إنشاء المجلدات الفرعية إذا لزم الأمر
+            file_path.parent.mkdir(parents=True, exist_ok=True)
             file_path.write_text(f.content, encoding="utf-8")
             design_files.append(f.name)
-            logger.debug(f"حفظ الملف المؤقت: {f.name}")
-
+            logger.debug(f"   تم حفظ الملف: {f.name} ({len(f.content)} بايت)")
+        
+        # تشغيل المحاكاة
         stdout, stderr, vcd_size = run_docker_simulation(tmp_path, design_files, request.top_module)
-
+        
+        # البحث عن ملف VCD وتحليله
         vcd_data = None
-        for vcd_file in tmp_path.glob("*.vcd"):
+        vcd_files = list(tmp_path.glob("*.vcd"))
+        
+        if vcd_files:
+            vcd_file = vcd_files[0]
+            logger.info(f"📂 تحليل ملف VCD: {vcd_file}")
+            
             if vcd_file.exists() and vcd_file.stat().st_size > 0:
                 try:
                     vcd_data = parse_vcd(vcd_file)
+                    if vcd_data:
+                        logger.info(f"   ✅ تم تحليل VCD: {len(vcd_data.get('signals', []))} إشارة")
+                        # طباعة أسماء الإشارات الأولى للتشخيص
+                        signals = vcd_data.get('signals', [])
+                        if signals:
+                            signal_names = [s['name'] for s in signals[:20]]
+                            logger.info(f"   📋 أول 20 إشارة: {signal_names}")
+                    else:
+                        logger.error("   ❌ فشل تحليل VCD (نتيجة فارغة)")
                 except Exception as e:
-                    logger.error(f"فشل تحليل VCD: {e}")
+                    logger.error(f"   ❌ خطأ في تحليل VCD: {e}")
                     vcd_data = None
-                break
-
+            else:
+                logger.warning(f"   ❌ ملف VCD فارغ أو غير قابل للقراءة")
+        else:
+            logger.warning("   ❌ لا يوجد ملف VCD للتحليل")
+        
+        # تسجيل النتيجة النهائية
+        success = stderr == "" or "خطأ" not in stderr
+        is_pass = "PASS" in stdout
+        is_fail = "FAIL" in stdout
+        
+        logger.info(f"📊 نتيجة المحاكاة:")
+        logger.info(f"   - نجاح: {success}")
+        logger.info(f"   - PASS: {is_pass}")
+        logger.info(f"   - FAIL: {is_fail}")
+        logger.info(f"   - حجم VCD: {vcd_size} بايت")
+        logger.info(f"   - بيانات VCD: {'موجودة' if vcd_data else 'غير موجودة'}")
+        logger.info("=" * 80)
+        
         return JSONResponse({
-            "success": stderr == "" or "خطأ" not in stderr,
+            "success": success,
             "stdout": stdout,
             "stderr": stderr,
             "vcd_size": vcd_size,
@@ -613,11 +840,13 @@ async def simulate(request: SimulateRequest):
 # ===== نقاط نهاية المصادقة =====
 @app.post("/api/auth/signup", status_code=status.HTTP_201_CREATED)
 async def signup(data: SignupRequest, db: Session = Depends(get_db)):
-    logger.info(f"محاولة إنشاء حساب: {data.email}")
+    logger.info(f"📝 محاولة إنشاء حساب: {data.email}")
+    
     existing = db.query(User).filter(User.email == data.email).first()
     if existing:
-        logger.warning(f"البريد مسجل مسبقًا: {data.email}")
+        logger.warning(f"   ❌ البريد مسجل مسبقاً: {data.email}")
         raise HTTPException(status_code=400, detail="البريد مسجل مسبقًا")
+    
     user = User(
         email=data.email,
         password_hash=hash_password(data.password),
@@ -626,18 +855,22 @@ async def signup(data: SignupRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
-    logger.info(f"تم إنشاء الحساب: {user.email}")
+    
+    logger.info(f"   ✅ تم إنشاء الحساب: {user.email} (ID: {user.id})")
     return {"message": "تم إنشاء الحساب بنجاح"}
 
 @app.post("/api/auth/login")
 async def login(data: LoginRequest, db: Session = Depends(get_db)):
-    logger.info(f"محاولة تسجيل دخول: {data.email}")
+    logger.info(f"🔑 محاولة تسجيل دخول: {data.email}")
+    
     user = db.query(User).filter(User.email == data.email).first()
     if not user or not verify_password(data.password, user.password_hash):
-        logger.warning(f"فشل تسجيل الدخول: {data.email}")
+        logger.warning(f"   ❌ فشل تسجيل الدخول: {data.email}")
         raise HTTPException(status_code=401, detail="بيانات الدخول غير صحيحة")
+    
     token = create_access_token({"sub": str(user.id)})
-    logger.info(f"تم تسجيل الدخول: {user.email}")
+    logger.info(f"   ✅ تم تسجيل الدخول: {user.email} (ID: {user.id})")
+    
     return {
         "access_token": token,
         "user": {"id": user.id, "email": user.email, "name": user.name}
@@ -645,13 +878,13 @@ async def login(data: LoginRequest, db: Session = Depends(get_db)):
 
 @app.get("/api/auth/me")
 async def me(current_user: User = Depends(get_current_user)):
-    logger.debug(f"جلب بيانات المستخدم: {current_user.email}")
+    logger.debug(f"👤 جلب بيانات المستخدم: {current_user.email}")
     return {"id": current_user.id, "email": current_user.email, "name": current_user.name}
 
 # ===== نقاط نهاية القوالب =====
 @app.get("/api/templates")
 async def list_templates(current_user: User = Depends(get_current_user)):
-    logger.info("جلب قائمة القوالب")
+    logger.info("📋 جلب قائمة القوالب")
     templates_list = []
     for tid, tdata in TEMPLATES.items():
         templates_list.append({
@@ -660,20 +893,30 @@ async def list_templates(current_user: User = Depends(get_current_user)):
             "description": tdata["description"],
             "file_count": len(tdata["files"])
         })
-    logger.debug(f"عدد القوالب: {len(templates_list)}")
+    logger.info(f"   عدد القوالب: {len(templates_list)}")
     return templates_list
 
 # ===== نقاط نهاية المشاريع =====
 @app.post("/api/projects", status_code=status.HTTP_201_CREATED)
-async def create_project(data: ProjectCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    logger.info(f"إنشاء مشروع: {data.name} (قالب: {data.template_id or 'بدون'})")
+async def create_project(
+    data: ProjectCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info(f"📝 إنشاء مشروع جديد")
+    logger.info(f"   - المستخدم: {current_user.email} (ID: {current_user.id})")
+    logger.info(f"   - اسم المشروع: {data.name}")
+    logger.info(f"   - القالب: {data.template_id or 'بدون قالب'}")
+    
     project = Project(owner_id=current_user.id, name=data.name, description=data.description)
     db.add(project)
     db.commit()
     db.refresh(project)
-
+    logger.info(f"   ✅ تم إنشاء المشروع (ID: {project.id})")
+    
     if data.template_id and data.template_id in TEMPLATES:
-        logger.info(f"تطبيق القالب: {data.template_id}")
+        logger.info(f"   📂 تطبيق القالب: {data.template_id}")
+        file_count = 0
         for file_data in TEMPLATES[data.template_id]["files"]:
             file_model = FileModel(
                 project_id=project.id,
@@ -682,32 +925,48 @@ async def create_project(data: ProjectCreate, current_user: User = Depends(get_c
                 content=file_data["content"]
             )
             db.add(file_model)
+            file_count += 1
+            logger.debug(f"      - {file_data['path']}/{file_data['name']}")
         db.commit()
-        logger.debug(f"تمت إضافة {len(TEMPLATES[data.template_id]['files'])} ملف من القالب")
-
+        logger.info(f"   ✅ تمت إضافة {file_count} ملف من القالب")
+    
     return {"id": project.id, "name": project.name, "description": project.description}
 
 @app.get("/api/projects")
-async def list_projects(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    logger.info(f"جلب مشاريع المستخدم: {current_user.email}")
+async def list_projects(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info(f"📂 جلب مشاريع المستخدم: {current_user.email}")
     projects = db.query(Project).filter(Project.owner_id == current_user.id).all()
-    logger.debug(f"عدد المشاريع: {len(projects)}")
+    logger.info(f"   عدد المشاريع: {len(projects)}")
+    for p in projects:
+        logger.debug(f"   - {p.id}: {p.name}")
+    
     return [
         {"id": p.id, "name": p.name, "description": p.description, "visibility": p.visibility}
         for p in projects
     ]
 
 @app.get("/api/projects/{project_id}")
-async def get_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    logger.info(f"جلب المشروع: {project_id}")
+async def get_project(
+    project_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info(f"📂 جلب المشروع: {project_id}")
+    logger.info(f"   - المستخدم: {current_user.email}")
+    
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
-        logger.warning(f"المشروع {project_id} غير موجود")
+        logger.warning(f"   ❌ المشروع {project_id} غير موجود")
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
+    
     files = [{"name": f.name, "path": f.path, "content": f.content} for f in project.files]
-    logger.debug(f"عدد الملفات: {len(files)}")
+    logger.info(f"   عدد الملفات: {len(files)}")
     for f in files:
-        logger.debug(f"ملف: {f['path']}/{f['name']}، الحجم: {len(f['content'])} بايت")
+        logger.debug(f"   - {f['path']}/{f['name']} (الحجم: {len(f['content'])} بايت)")
+    
     return {
         "id": project.id,
         "name": project.name,
@@ -717,42 +976,77 @@ async def get_project(project_id: int, current_user: User = Depends(get_current_
     }
 
 @app.put("/api/projects/{project_id}")
-async def update_project(project_id: int, data: ProjectUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    logger.info(f"تحديث المشروع: {project_id}")
+async def update_project(
+    project_id: int,
+    data: ProjectUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info(f"✏️ تحديث المشروع: {project_id}")
+    logger.info(f"   - المستخدم: {current_user.email}")
+    
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
+        logger.warning(f"   ❌ المشروع {project_id} غير موجود")
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
+    
     if data.name is not None:
+        logger.info(f"   - تغيير الاسم: {project.name} -> {data.name}")
         project.name = data.name
     if data.description is not None:
+        logger.info(f"   - تغيير الوصف: {project.description} -> {data.description}")
         project.description = data.description
+    
     db.commit()
-    logger.info("تم تحديث المشروع بنجاح")
+    logger.info("   ✅ تم تحديث المشروع")
     return {"message": "تم التحديث"}
 
 @app.delete("/api/projects/{project_id}")
-async def delete_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    logger.info(f"حذف المشروع: {project_id}")
+async def delete_project(
+    project_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info(f"🗑️ حذف المشروع: {project_id}")
+    logger.info(f"   - المستخدم: {current_user.email}")
+    
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
-        logger.warning(f"المشروع {project_id} غير موجود")
+        logger.warning(f"   ❌ المشروع {project_id} غير موجود")
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
+    
+    file_count = len(project.files)
+    logger.info(f"   - عدد الملفات المرتبطة: {file_count}")
+    
     db.delete(project)
     db.commit()
-    logger.info("تم حذف المشروع")
+    logger.info(f"   ✅ تم حذف المشروع {project_id} (مع {file_count} ملف)")
     return {"message": "تم حذف المشروع"}
 
 @app.put("/api/projects/{project_id}/files")
-async def save_project_files(project_id: int, data: FileListUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    logger.info(f"حفظ ملفات المشروع {project_id} ({len(data.files)} ملف)")
+async def save_project_files(
+    project_id: int,
+    data: FileListUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info(f"💾 حفظ ملفات المشروع {project_id}")
+    logger.info(f"   - المستخدم: {current_user.email}")
+    logger.info(f"   - عدد الملفات: {len(data.files)}")
+    
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
-        logger.warning(f"المشروع {project_id} غير موجود")
+        logger.warning(f"   ❌ المشروع {project_id} غير موجود")
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
-
+    
+    # حذف الملفات القديمة
+    old_files = len(project.files)
     for f in project.files:
         db.delete(f)
-
+    logger.info(f"   - تم حذف {old_files} ملف قديم")
+    
+    # إضافة الملفات الجديدة
+    file_count = 0
     for file_data in data.files:
         file_model = FileModel(
             project_id=project.id,
@@ -761,33 +1055,46 @@ async def save_project_files(project_id: int, data: FileListUpdate, current_user
             content=file_data.content
         )
         db.add(file_model)
-        logger.debug(f"إضافة ملف: {file_data.path}/{file_data.name}، الحجم: {len(file_data.content)} بايت")
-
+        file_count += 1
+        logger.debug(f"   - {file_data.path}/{file_data.name} (الحجم: {len(file_data.content)} بايت)")
+    
     db.commit()
-    logger.info("تم حفظ الملفات بنجاح")
+    logger.info(f"   ✅ تم حفظ {file_count} ملف بنجاح")
     return {"message": "تم حفظ الملفات"}
 
 # ===== نقطة نهاية تصدير مشروع =====
 @app.get("/api/projects/{project_id}/export")
-async def export_project(project_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    logger.info(f"تصدير المشروع {project_id}")
+async def export_project(
+    project_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    logger.info(f"📤 تصدير المشروع {project_id}")
+    logger.info(f"   - المستخدم: {current_user.email}")
+    
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
     if not project:
-        logger.warning(f"المشروع {project_id} غير موجود")
+        logger.warning(f"   ❌ المشروع {project_id} غير موجود")
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
-
+    
     zip_buffer = io.BytesIO()
+    file_count = 0
+    
     with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
         for file_model in project.files:
             if file_model.name == '.folder':
                 continue
             full_path = f"{file_model.path}/{file_model.name}" if file_model.path else file_model.name
             zip_file.writestr(full_path, file_model.content or "")
-            logger.debug(f"أضيف الملف: {full_path}")
-
+            file_count += 1
+            logger.debug(f"   - أضيف الملف: {full_path}")
+    
     zip_buffer.seek(0)
     filename = f"{project.name}.zip"
-    logger.info(f"تم إنشاء ملف ZIP بحجم {zip_buffer.getbuffer().nbytes} بايت")
+    zip_size = zip_buffer.getbuffer().nbytes
+    
+    logger.info(f"   ✅ تم إنشاء ملف ZIP بحجم {zip_size} بايت (يحتوي على {file_count} ملف)")
+    
     return StreamingResponse(
         zip_buffer,
         media_type="application/zip",
@@ -801,30 +1108,44 @@ async def import_project(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    logger.info("بدء استيراد مشروع من ZIP")
+    logger.info(f"📥 استيراد مشروع من ZIP")
+    logger.info(f"   - المستخدم: {current_user.email}")
+    logger.info(f"   - اسم الملف: {file.filename}")
+    
     if not file.filename.endswith('.zip'):
+        logger.warning(f"   ❌ الملف ليس ZIP: {file.filename}")
         raise HTTPException(status_code=400, detail="يجب رفع ملف ZIP")
-
+    
     content = await file.read()
+    logger.info(f"   - حجم الملف: {len(content)} بايت")
+    
     if len(content) > MAX_FILE_SIZE:
+        logger.warning(f"   ❌ حجم الملف يتجاوز الحد الأقصى")
         raise HTTPException(status_code=413, detail="حجم الملف يتجاوز الحد الأقصى")
-
+    
     project_name = Path(file.filename).stem
+    logger.info(f"   - اسم المشروع المستورد: {project_name}")
+    
     project = Project(owner_id=current_user.id, name=project_name, description="مستورد من ملف ZIP")
     db.add(project)
     db.commit()
     db.refresh(project)
-
+    logger.info(f"   - تم إنشاء المشروع (ID: {project.id})")
+    
     try:
+        file_count = 0
         with zipfile.ZipFile(io.BytesIO(content)) as zip_file:
-            for entry in zip_file.namelist():
+            entries = zip_file.namelist()
+            logger.info(f"   - عدد الملفات في ZIP: {len(entries)}")
+            
+            for entry in entries:
                 if entry.endswith('/'):
                     continue
                 path_parts = entry.split('/')
                 file_name = path_parts[-1]
                 folder_path = '/'.join(path_parts[:-1]) if len(path_parts) > 1 else ''
                 file_content = zip_file.read(entry).decode('utf-8', errors='ignore')
-
+                
                 file_model = FileModel(
                     project_id=project.id,
                     name=file_name,
@@ -832,17 +1153,20 @@ async def import_project(
                     content=file_content
                 )
                 db.add(file_model)
-                logger.debug(f"استيراد الملف: {folder_path}/{file_name}")
+                file_count += 1
+                logger.debug(f"      - {folder_path}/{file_name} (الحجم: {len(file_content)} بايت)")
+        
         db.commit()
-        logger.info(f"تم استيراد المشروع {project.name} (ID: {project.id})")
+        logger.info(f"   ✅ تم استيراد {file_count} ملف بنجاح")
         return {"id": project.id, "name": project.name, "description": project.description}
+        
     except zipfile.BadZipFile:
-        logger.error("ملف ZIP تالف")
+        logger.error(f"   ❌ ملف ZIP تالف")
         db.delete(project)
         db.commit()
         raise HTTPException(status_code=400, detail="ملف ZIP غير صالح")
     except Exception as e:
-        logger.error(f"خطأ أثناء الاستيراد: {e}")
+        logger.error(f"   ❌ خطأ أثناء الاستيراد: {e}")
         db.delete(project)
         db.commit()
         raise HTTPException(status_code=500, detail=f"فشل الاستيراد: {str(e)}")
@@ -852,5 +1176,13 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/", response_class=HTMLResponse)
 async def read_index():
-    logger.debug("تقديم index.html")
+    logger.debug("📄 تقديم index.html")
     return FileResponse("index.html")
+
+# ===== سجلات بدء التشغيل =====
+logger.info("=" * 80)
+logger.info("🚀 بدء تشغيل منصة وَصْل (FastAPI)")
+logger.info(f"   - الوقت: {datetime.utcnow().isoformat()}")
+logger.info("   - قاعدة البيانات: SQLite (./wasl.db)")
+logger.info("   - صورة Docker للمحاكاة: wasl-sim")
+logger.info("=" * 80)
