@@ -1,19 +1,7 @@
 /**
- * ============================================================================
  * animation.js - وحدة السرد القصصي والرسوم المتحركة لمسار البيانات
- * ============================================================================
- * 
- * ✅ هذه النسخة تحتوي على:
- *  - textSignalMap و wireSignalMap كمصفوفات (Arrays).
- *  - التحرك خطوة بخطوة (بمقدار 1) لضمان رؤية جميع التغييرات.
- *  - السرعة تتحكم في فترة التحديث (معدل الإطارات) وليس عدد الخطوات.
- *  - سجلات تشخيصية تفصيلية لتتبع عملية الربط والتحديث.
- * 
- * @requires state.js
- * @requires simulation.js
- * @see index.html
- * @see styles.css
- * ============================================================================
+ * ✅ تم التصحيح: خرائط الربط هي مصفوفات (Arrays) وليست سلاسل نصية
+ * ✅ تم التصحيح: استخدام الإشارات الصحيحة المتغيرة في VCD
  */
 
 // ============================================================
@@ -24,7 +12,7 @@ let animationState = {
     signalData: {},
     currentIndex: 0,
     playing: false,
-    speed: 500,          // الفترة بالمللي ثانية بين التحديثات
+    speed: 500,
     intervalId: null,
     frameCount: 0,
     expectedValues: {
@@ -51,22 +39,17 @@ const animTimeLabel = document.getElementById('animTimeLabel');
 const narrativeContent = document.getElementById('narrativeContent');
 
 // ============================================================
-// 3.  خرائط الربط (✅ مصفوفات - هذا هو التصحيح الرئيسي)
+// 3.  خرائط الربط (✅ مصفوفات، وليس سلاسل نصية)
 // ============================================================
-
-/**
- * ✅ تم التصحيح: تحويل القيم من سلاسل نصية إلى مصفوفات.
- * هذا يسمح لـ findBestSignal بالتكرار عبر المرشحين بشكل صحيح.
- */
 const textSignalMap = {
-    text_pc: ['uut.pc', 'cpu_top.pc', 'pc_reg', 'cpu_top.pc_reg', 'pc', 'uut.pc_reg'],
+    text_pc: ['uut.pc', 'cpu_top.pc', 'pc', 'uut.pc', 'pc_reg', 'cpu_top.pc_reg'],
     text_instruction: ['uut.instruction', 'cpu_top.instruction', 'instr', 'uut.instr', 'instruction'],
     text_alu_result: ['uut.alu_result', 'cpu_top.alu_result', 'alu_inst.result', 'result', 'alu_result'],
     text_mem_data: ['uut.write_data', 'cpu_top.write_data', 'dmem.read_data', 'mem_read_data', 'write_data']
 };
 
 const wireSignalMap = {
-    wire_pc_to_imem: ['uut.pc', 'cpu_top.pc', 'pc_reg', 'cpu_top.pc_reg', 'pc', 'uut.pc_reg'],
+    wire_pc_to_imem: ['uut.pc', 'cpu_top.pc', 'pc', 'uut.pc', 'pc_reg', 'cpu_top.pc_reg'],
     wire_imem_to_rf: ['uut.instruction', 'cpu_top.instruction', 'instr', 'uut.instr', 'instruction'],
     wire_rf_to_alu: ['uut.alu_result', 'cpu_top.alu_result', 'alu_inst.result', 'result', 'alu_result'],
     wire_alu_to_dmem: ['uut.alu_result', 'cpu_top.alu_result', 'alu_inst.result', 'result', 'alu_result'],
@@ -111,43 +94,33 @@ const COMPONENT_DESCRIPTIONS = {
 };
 
 // ============================================================
-// 5.  دوال المساعدة (مع سجلات تشخيصية)
+// 5.  دوال المساعدة
 // ============================================================
 
-/**
- * findBestSignal - تبحث عن أفضل إشارة مطابقة لقائمة المرشحين.
- * الآن تعمل بشكل صحيح لأن candidates هي مصفوفة.
- * 
- * @param {Array} candidates - قائمة الأسماء المرشحة (مثل ['pc', 'uut.pc'])
- * @param {Object} signalMap - خريطة الإشارات من VCD
- * @returns {string|null} - اسم الإشارة المطابقة أو null
- */
 function findBestSignal(candidates, signalMap) {
-    // ============================================================
-    // ✅ سجل تشخيصي: نوع وقيمة candidates
-    // ============================================================
-    console.log('[Animation] 🔍 findBestSignal دخلت بـ:');
-    console.log('  - candidates:', candidates);
-    console.log('  - نوع candidates:', typeof candidates);
-    console.log('  - هل هي مصفوفة؟', Array.isArray(candidates));
-    if (Array.isArray(candidates)) {
-        console.log('  - ✅ candidates هي مصفوفة. عدد العناصر:', candidates.length);
-    } else {
-        console.warn('  ⚠️⚠️⚠️ candidates ليست مصفوفة! هذا يجب ألا يحدث بعد التصحيح.');
+    console.log('[Animation] 🔍 findBestSignal دخلت بـ:', candidates);
+    
+    // التحقق من أن candidates هي مصفوفة
+    if (!Array.isArray(candidates)) {
+        console.warn('[Animation] ⚠️ candidates ليست مصفوفة! القيمة:', candidates);
+        return null;
     }
-    // ============================================================
 
     const signalNames = Object.keys(signalMap);
     
     // 1. التطابق التام
     for (const cand of candidates) {
-        if (signalMap[cand]) return cand;
+        if (signalMap[cand]) {
+            console.log(`[Animation] ✅ تطابق تام: ${cand}`);
+            return cand;
+        }
     }
 
     // 2. الاسم المؤهل (يحتوي على نقطة وينتهي بالمرشح)
     for (const cand of candidates) {
         for (const sigName of signalNames) {
             if (sigName.includes('.') && (sigName.endsWith('.' + cand) || sigName.endsWith(cand))) {
+                console.log(`[Animation] ✅ تطابق مؤهل: ${sigName} (من ${cand})`);
                 return sigName;
             }
         }
@@ -157,6 +130,7 @@ function findBestSignal(candidates, signalMap) {
     for (const cand of candidates) {
         for (const sigName of signalNames) {
             if (sigName.endsWith('.' + cand) || sigName.endsWith(cand)) {
+                console.log(`[Animation] ✅ تطابق نهائي: ${sigName} (من ${cand})`);
                 return sigName;
             }
         }
@@ -166,6 +140,7 @@ function findBestSignal(candidates, signalMap) {
     for (const cand of candidates) {
         for (const sigName of signalNames) {
             if (sigName.includes(cand)) {
+                console.log(`[Animation] ✅ تطابق جزئي: ${sigName} (من ${cand})`);
                 return sigName;
             }
         }
@@ -175,10 +150,6 @@ function findBestSignal(candidates, signalMap) {
     return null;
 }
 
-/**
- * getSignalValueAtTime - جلب قيمة الإشارة عند زمن معين
- * مع سجلات تشخيصية لعرض القيم الخام
- */
 function getSignalValueAtTime(signalName, time) {
     const data = animationState.signalData[signalName];
     if (!data) {
@@ -194,19 +165,9 @@ function getSignalValueAtTime(signalName, time) {
         }
     }
     if (typeof value === 'number') value = value.toString();
-    
-    // ✅ سجل تشخيصي للقيمة الخام (يظهر مرة واحدة لكل إطار لتجنب الإغراق)
-    if (signalName === 'pc_reg' || signalName === 'instruction') {
-        console.log(`[Animation] 📊 ${signalName} عند الزمن ${time} = "${value}" (خام)`);
-    }
-    
     return value;
 }
 
-/**
- * formatValue - تنسيق القيمة للعرض
- * تحول الثنائي إلى سداسي عشري
- */
 function formatValue(value) {
     if (value === 'x' || value === 'z' || value === 'X' || value === 'Z') return value;
     if (typeof value === 'string' && /^[01]+$/.test(value)) {
@@ -300,7 +261,6 @@ function decodeInstruction(instructionHex) {
 function buildInitialNarrative() {
     let html = '';
     
-    // وصف المكونات
     html += `<div class="step"><span class="title">🔍 وصف المعالج Honeybee</span><br>`;
     html += `<span class="detail">يتكون المعالج من الوحدات التالية:</span><br>`;
     for (const [key, comp] of Object.entries(COMPONENT_DESCRIPTIONS)) {
@@ -313,7 +273,6 @@ function buildInitialNarrative() {
     html += `Control Unit → إشارات التحكم لجميع الوحدات.</span>`;
     html += `</div>`;
     
-    // وصف منصة الاختبار
     html += `<div class="step"><span class="title">⚙️ منصة الاختبار (Testbench)</span><br>`;
     html += `<span class="detail">يحتوي برنامج الاختبار على 24 تعليمة تختبر جميع العمليات: الحسابية، المنطقية، نقل البيانات، والقفزات.</span><br>`;
     html += `<span class="detail">سيتم عرض كل تعليمة مع مدخلاتها، النتيجة المتوقعة، والنتيجة الفعلية.</span><br>`;
@@ -393,7 +352,7 @@ function updateNarrative(time, index) {
 }
 
 // ============================================================
-// 8.  تهيئة الحركة (مع سجلات تشخيصية)
+// 8.  تهيئة الحركة
 // ============================================================
 
 function initAnimation(vcdData) {
@@ -406,7 +365,6 @@ function initAnimation(vcdData) {
         return;
     }
 
-    // بناء خريطة الإشارات
     const signalMap = {};
     for (const sig of vcdData.signals) {
         signalMap[sig.name] = {
@@ -417,31 +375,24 @@ function initAnimation(vcdData) {
     animationState.signalData = signalMap;
     console.log('[Animation] أسماء الإشارات المتوفرة (أول 50):', Object.keys(signalMap).slice(0, 50));
 
-    // ============================================================
-    // ✅ سجلات تشخيصية للتأكد من أن الخرائط أصبحت مصفوفات
-    // ============================================================
+    // التحقق من أن الخرائط مصفوفات
     console.group('[Animation] 🔍 تشخيص خرائط الربط (بعد التصحيح)');
     for (const key in textSignalMap) {
-        const value = textSignalMap[key];
-        console.log(`  - ${key}:`, value);
-        console.log(`    النوع: ${typeof value}`);
-        console.log(`    هل هي مصفوفة؟ ${Array.isArray(value)}`);
-        if (Array.isArray(value)) {
-            console.log(`    ✅ ${key} هي مصفوفة. عدد العناصر: ${value.length}`);
+        const val = textSignalMap[key];
+        console.log(`  - ${key}: مصفوفة? ${Array.isArray(val)}, الطول: ${Array.isArray(val) ? val.length : 'N/A'}`);
+        if (!Array.isArray(val)) {
+            console.warn(`  ⚠️ ${key} ليست مصفوفة! القيمة:`, val);
         }
     }
     for (const key in wireSignalMap) {
-        const value = wireSignalMap[key];
-        console.log(`  - ${key}:`, value);
-        console.log(`    النوع: ${typeof value}`);
-        console.log(`    هل هي مصفوفة؟ ${Array.isArray(value)}`);
-        if (Array.isArray(value)) {
-            console.log(`    ✅ ${key} هي مصفوفة. عدد العناصر: ${value.length}`);
+        const val = wireSignalMap[key];
+        console.log(`  - ${key}: مصفوفة? ${Array.isArray(val)}, الطول: ${Array.isArray(val) ? val.length : 'N/A'}`);
+        if (!Array.isArray(val)) {
+            console.warn(`  ⚠️ ${key} ليست مصفوفة! القيمة:`, val);
         }
     }
     console.groupEnd();
 
-    // تخزين القيم المتوقعة
     if (vcdData.expected) {
         animationState.expectedValues = vcdData.expected;
         console.log('[Animation] ✅ تم تخزين القيم المتوقعة:', animationState.expectedValues);
@@ -449,7 +400,6 @@ function initAnimation(vcdData) {
         console.warn('[Animation] ⚠️ لا توجد قيم متوقعة في البيانات.');
     }
 
-    // التحقق من الإشارات المستهدفة في VCD
     const targetSignals = ['pc_reg', 'instruction', 'alu_result', 'write_data', 'reg_write'];
     console.log('[Animation] 🔍 التحقق من الإشارات المستهدفة في VCD:');
     for (const sig of targetSignals) {
@@ -460,7 +410,6 @@ function initAnimation(vcdData) {
         }
     }
 
-    // بناء النقاط الزمنية من clk
     const timesSet = new Set();
     if (signalMap['clk']) {
         for (const [t, val] of signalMap['clk'].values) {
@@ -479,15 +428,11 @@ function initAnimation(vcdData) {
     console.log('[Animation] عدد النقاط الزمنية:', animationState.timePoints.length);
     console.log('[Animation] أول 10 أزمنة:', animationState.timePoints.slice(0, 10));
 
-    // ============================================================
-    // ربط النصوص (مع سجلات تشخيصية)
-    // ============================================================
+    // ربط النصوص
     console.log('[Animation] 🔗 محاولة ربط النصوص...');
     for (const textId in textSignalMap) {
         const candidates = textSignalMap[textId];
         console.log(`[Animation] 🔄 محاولة ربط ${textId} بـ:`, candidates);
-        console.log(`  - نوع candidates: ${typeof candidates}`);
-        console.log(`  - هل هي مصفوفة؟ ${Array.isArray(candidates)}`);
         const actualName = findBestSignal(candidates, signalMap);
         if (actualName) {
             textSignalMap[textId] = actualName;
@@ -497,15 +442,11 @@ function initAnimation(vcdData) {
         }
     }
 
-    // ============================================================
-    // ربط الأسلاك (مع سجلات تشخيصية)
-    // ============================================================
+    // ربط الأسلاك
     console.log('[Animation] 🔗 محاولة ربط الأسلاك...');
     for (const wireId in wireSignalMap) {
         const candidates = wireSignalMap[wireId];
         console.log(`[Animation] 🔄 محاولة ربط ${wireId} بـ:`, candidates);
-        console.log(`  - نوع candidates: ${typeof candidates}`);
-        console.log(`  - هل هي مصفوفة؟ ${Array.isArray(candidates)}`);
         const actualName = findBestSignal(candidates, signalMap);
         if (actualName) {
             wireSignalMap[wireId] = actualName;
@@ -515,16 +456,13 @@ function initAnimation(vcdData) {
         }
     }
 
-    // بناء السرد القصصي الأولي
     buildInitialNarrative();
-
-    // عرض الإطار الأول
     updateAnimationDisplay();
     console.log('[Animation] ✅ تمت التهيئة');
 }
 
 // ============================================================
-// 9.  تحديث العرض (مع تحديث السرد وسجلات القيم)
+// 9.  تحديث العرض (مع تحديث السرد)
 // ============================================================
 
 function updateAnimationDisplay() {
@@ -536,7 +474,6 @@ function updateAnimationDisplay() {
     const index = animationState.currentIndex;
     console.log(`[Animation] 🔄 تحديث العرض: time=${time}, index=${index}`);
 
-    // تحديث النصوص
     for (const [textId, signalName] of Object.entries(textSignalMap)) {
         const rawValue = getSignalValueAtTime(signalName, time);
         const formatted = formatValue(rawValue);
@@ -551,7 +488,6 @@ function updateAnimationDisplay() {
         }
     }
 
-    // تحديث الأسلاك
     for (const [wireId, signalName] of Object.entries(wireSignalMap)) {
         const rawValue = getSignalValueAtTime(signalName, time);
         const isActive = rawValue !== '0' && rawValue !== 0 && rawValue !== '0' && rawValue !== '';
@@ -577,70 +513,54 @@ function updateAnimationDisplay() {
         animTimeLabel.textContent = `Time: ${time} ns`;
     }
 
-    // تحديث السرد القصصي
     updateNarrative(time, index);
 }
 
 // ============================================================
-// 10. دوال التحكم (تتحرك خطوة بخطوة)
+// 10. دوال التحكم (play, pause, step, reset)
 // ============================================================
 
 function goToIndex(index) {
     if (index < 0) index = 0;
     if (index >= animationState.timePoints.length) index = animationState.timePoints.length - 1;
     if (animationState.currentIndex !== index) {
-        console.log(`[Animation] 🏃 goToIndex: ${animationState.currentIndex} -> ${index}`);
         animationState.currentIndex = index;
         updateAnimationDisplay();
     }
 }
 
 function tick() {
-    if (!animationState.playing) {
-        console.log('[Animation] ⏹ tick: playing=false، توقف');
-        return;
-    }
+    if (!animationState.playing) return;
     animationState.frameCount++;
-    console.log(`[Animation] ⏱ tick #${animationState.frameCount}`);
-    // ✅ التحرك بمقدار 1 دائماً
     goToIndex(animationState.currentIndex + 1);
 }
 
 function playAnimation() {
-    console.log('[Animation] ▶️ playAnimation');
-    if (animationState.playing) {
-        console.log('[Animation] ⏸ قيد التشغيل بالفعل');
-        return;
-    }
+    if (animationState.playing) return;
     if (animationState.intervalId) clearInterval(animationState.intervalId);
     animationState.playing = true;
     animationState.frameCount = 0;
     if (animPlayBtn) animPlayBtn.disabled = true;
     if (animPauseBtn) animPauseBtn.disabled = false;
-    console.log(`[Animation] 🚀 بدء setInterval كل ${animationState.speed}ms`);
     animationState.intervalId = setInterval(tick, animationState.speed);
     setTimeout(() => { if (animationState.playing) tick(); }, 50);
 }
 
 function pauseAnimation() {
-    console.log('[Animation] ⏸ pauseAnimation');
     if (!animationState.playing) return;
     animationState.playing = false;
     if (animationState.intervalId) clearInterval(animationState.intervalId);
     animationState.intervalId = null;
     if (animPlayBtn) animPlayBtn.disabled = false;
     if (animPauseBtn) animPauseBtn.disabled = true;
-    console.log('[Animation] ⏸ توقف مؤقت');
 }
 
 function stepAnimation() {
-    console.log('[Animation] ⏭ stepAnimation');
     pauseAnimation();
     goToIndex(animationState.currentIndex + 1);
 }
 
 function resetAnimation() {
-    console.log('[Animation] ⏪ resetAnimation');
     pauseAnimation();
     goToIndex(0);
     buildInitialNarrative();
@@ -650,33 +570,10 @@ function resetAnimation() {
 // 11. ربط الأحداث
 // ============================================================
 
-if (animPlayBtn) {
-    animPlayBtn.addEventListener('click', playAnimation);
-    console.log('[Animation] ✅ ربط زر التشغيل');
-} else {
-    console.warn('[Animation] ⚠️ زر التشغيل غير موجود');
-}
-
-if (animPauseBtn) {
-    animPauseBtn.addEventListener('click', pauseAnimation);
-    console.log('[Animation] ✅ ربط زر الإيقاف');
-} else {
-    console.warn('[Animation] ⚠️ زر الإيقاف غير موجود');
-}
-
-if (animStepBtn) {
-    animStepBtn.addEventListener('click', stepAnimation);
-    console.log('[Animation] ✅ ربط زر الخطوة');
-} else {
-    console.warn('[Animation] ⚠️ زر الخطوة غير موجود');
-}
-
-if (animResetBtn) {
-    animResetBtn.addEventListener('click', resetAnimation);
-    console.log('[Animation] ✅ ربط زر إعادة');
-} else {
-    console.warn('[Animation] ⚠️ زر إعادة غير موجود');
-}
+if (animPlayBtn) animPlayBtn.addEventListener('click', playAnimation);
+if (animPauseBtn) animPauseBtn.addEventListener('click', pauseAnimation);
+if (animStepBtn) animStepBtn.addEventListener('click', stepAnimation);
+if (animResetBtn) animResetBtn.addEventListener('click', resetAnimation);
 
 if (animSpeedInput) {
     animSpeedInput.addEventListener('input', (e) => {
@@ -685,7 +582,6 @@ if (animSpeedInput) {
         animationState.speed = Math.max(100, period);
         console.log(`[Animation] 🎚 تغيير السرعة إلى: ${val} (الفترة: ${animationState.speed}ms)`);
         
-        // إذا كانت الحركة قيد التشغيل، نعيد تشغيل المؤقت لتطبيق السرعة الجديدة
         if (animationState.playing) {
             const wasPlaying = animationState.playing;
             pauseAnimation();
@@ -694,9 +590,6 @@ if (animSpeedInput) {
             }
         }
     });
-    console.log('[Animation] ✅ ربط شريط السرعة');
-} else {
-    console.warn('[Animation] ⚠️ شريط السرعة غير موجود');
 }
 
 // ============================================================
@@ -711,4 +604,4 @@ window.resetAnimation = resetAnimation;
 window.goToIndex = goToIndex;
 window.decodeInstruction = decodeInstruction;
 
-console.log('[Animation] ✅ تم تحميل animation.js (النسخة المُصحَّحة النهائية - مع جميع السجلات التشخيصية)');
+console.log('[Animation] ✅ تم تحميل animation.js (النسخة النهائية المُصحّحة)');
