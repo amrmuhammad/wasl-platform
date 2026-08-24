@@ -115,7 +115,7 @@ function dumpVcdData(vcdData, context = '') {
 
 /**
  * ============================================================================
- * دالة التبديل بين لوحات المحتوى (مُحدّثة مع سجلات VCD)
+ * دالة التبديل بين لوحات المحتوى (مُحدّثة مع سجلات VCD وتهيئة Animation)
  * ============================================================================
  */
 function switchContentTab(panelId) {
@@ -146,49 +146,79 @@ function switchContentTab(panelId) {
     } else if (panelId === 'animation') {
         console.log('[CodePanel] 🔍 تحضير لتهيئة Animation...');
         
-        if (window.state.lastVcdData) {
-            console.log('[CodePanel] ✅ توجد بيانات VCD في الذاكرة.');
-            dumpVcdData(window.state.lastVcdData, 'قبل استدعاء initAnimation');
+        // ============================================================
+        // ✅ تهيئة شجرة المكونات والسرد الديناميكي (الميزة الجديدة)
+        // ============================================================
+        if (window.state.currentProjectId) {
+            console.log(`[CodePanel] تهيئة Animation للمشروع: ${window.state.currentProjectId}`);
             
-            console.log('[CodePanel] 📌 معلومات إضافية:');
-            console.log(`  - lastVcdData موجود: ${!!window.state.lastVcdData}`);
-            console.log(`  - عدد الإشارات: ${window.state.lastVcdData.signals?.length || 0}`);
-            console.log(`  - max_time: ${window.state.lastVcdData.max_time || 'غير محدد'}`);
-            
-            if (window.animationState && window.animationState.signalData) {
-                const signalDataKeys = Object.keys(window.animationState.signalData);
-                console.log(`  - signalData مهيأة: ✅ (${signalDataKeys.length} إشارة)`);
-                console.log(`  - الإشارات في signalData:`, signalDataKeys.slice(0, 20));
-            } else {
-                console.log(`  - signalData مهيأة: ❌ (لم تُهيأ بعد)`);
-            }
-
-            console.log('[CodePanel] 🚀 استدعاء initAnimation()...');
-            try {
-                initAnimation(window.state.lastVcdData);
-                console.log('[CodePanel] ✅ تم استدعاء initAnimation() بنجاح.');
-                
-                if (window.animationState) {
-                    console.log('[CodePanel] 📌 حالة animationState بعد التهيئة:');
-                    console.log(`  - timePoints: ${window.animationState.timePoints?.length || 0} نقطة`);
-                    console.log(`  - currentIndex: ${window.animationState.currentIndex}`);
-                    console.log(`  - playing: ${window.animationState.playing}`);
-                    console.log(`  - signalData: ${Object.keys(window.animationState.signalData || {}).length} إشارة`);
+            // التحقق من وجود دالة initAnimationTab في animation.js
+            if (typeof window.initAnimationTab === 'function') {
+                try {
+                    window.initAnimationTab(window.state.currentProjectId);
+                    console.log('[CodePanel] ✅ تم استدعاء initAnimationTab() بنجاح');
+                } catch (error) {
+                    console.error('[CodePanel] ❌ خطأ أثناء استدعاء initAnimationTab():', error);
+                    console.error('[CodePanel] تفاصيل الخطأ:', error.stack);
                 }
-            } catch (error) {
-                console.error('[CodePanel] ❌ خطأ أثناء استدعاء initAnimation():', error);
-                console.error('[CodePanel] تفاصيل الخطأ:', error.stack);
+            } else {
+                console.warn('[CodePanel] ⚠️ دالة initAnimationTab غير معرفة، تأكد من تحميل animation.js');
+                console.warn('[CodePanel] سيتم استخدام التهيئة القديمة (VCD فقط)');
+                
+                // ============================================================
+                // التهيئة القديمة (للتوافق مع الإصدارات السابقة)
+                // ============================================================
+                if (window.state.lastVcdData) {
+                    console.log('[CodePanel] ✅ توجد بيانات VCD في الذاكرة.');
+                    dumpVcdData(window.state.lastVcdData, 'قبل استدعاء initAnimation');
+                    
+                    console.log('[CodePanel] 📌 معلومات إضافية:');
+                    console.log(`  - lastVcdData موجود: ${!!window.state.lastVcdData}`);
+                    console.log(`  - عدد الإشارات: ${window.state.lastVcdData.signals?.length || 0}`);
+                    console.log(`  - max_time: ${window.state.lastVcdData.max_time || 'غير محدد'}`);
+                    
+                    if (window.animationState && window.animationState.signalData) {
+                        const signalDataKeys = Object.keys(window.animationState.signalData);
+                        console.log(`  - signalData مهيأة: ✅ (${signalDataKeys.length} إشارة)`);
+                        console.log(`  - الإشارات في signalData:`, signalDataKeys.slice(0, 20));
+                    } else {
+                        console.log(`  - signalData مهيأة: ❌ (لم تُهيأ بعد)`);
+                    }
+
+                    console.log('[CodePanel] 🚀 استدعاء initAnimation()...');
+                    try {
+                        initAnimation(window.state.lastVcdData);
+                        console.log('[CodePanel] ✅ تم استدعاء initAnimation() بنجاح.');
+                        
+                        if (window.animationState) {
+                            console.log('[CodePanel] 📌 حالة animationState بعد التهيئة:');
+                            console.log(`  - timePoints: ${window.animationState.timePoints?.length || 0} نقطة`);
+                            console.log(`  - currentIndex: ${window.animationState.currentIndex}`);
+                            console.log(`  - playing: ${window.animationState.playing}`);
+                            console.log(`  - signalData: ${Object.keys(window.animationState.signalData || {}).length} إشارة`);
+                        }
+                    } catch (error) {
+                        console.error('[CodePanel] ❌ خطأ أثناء استدعاء initAnimation():', error);
+                        console.error('[CodePanel] تفاصيل الخطأ:', error.stack);
+                    }
+                } else {
+                    console.warn('[CodePanel] ⚠️ لا توجد بيانات VCD بعد.');
+                    console.warn('[CodePanel] 📌 لتهيئة Animation، قم بما يلي:');
+                    console.warn('  1. افتح مشروع Verilog في منصة وَصْل.');
+                    console.warn('  2. اضغط على زر "تشغيل المحاكاة" (Run Simulation).');
+                    console.warn('  3. انتظر حتى تظهر النتائج في لوحة Code.');
+                    console.warn('  4. انتقل إلى لوحة Animation مرة أخرى.');
+                    
+                    if (window.state.projects && window.state.currentProjectId) {
+                        console.log('[CodePanel] 📌 المشروع الحالي مفتوح، قد تحتاج إلى تشغيل المحاكاة.');
+                    }
+                }
             }
         } else {
-            console.warn('[CodePanel] ⚠️ لا توجد بيانات VCD بعد.');
-            console.warn('[CodePanel] 📌 لتهيئة Animation، قم بما يلي:');
-            console.warn('  1. افتح مشروع Verilog في منصة وَصْل.');
-            console.warn('  2. اضغط على زر "تشغيل المحاكاة" (Run Simulation).');
-            console.warn('  3. انتظر حتى تظهر النتائج في لوحة Code.');
-            console.warn('  4. انتقل إلى لوحة Animation مرة أخرى.');
-            
-            if (window.state.projects && window.state.currentProjectId) {
-                console.log('[CodePanel] 📌 المشروع الحالي مفتوح، قد تحتاج إلى تشغيل المحاكاة.');
+            console.warn('[CodePanel] ⚠️ لا يوجد مشروع مفتوح، لا يمكن تهيئة Animation');
+            const narrativeEl = document.getElementById('narrativeContent');
+            if (narrativeEl) {
+                narrativeEl.innerHTML = '<p>⚠️ الرجاء فتح مشروع أولاً لعرض الرسوم المتحركة.</p>';
             }
         }
     }
@@ -286,6 +316,9 @@ function showUnitDescription(unitId) {
     alert(descriptions[unitId] || 'لا يوجد وصف');
 }
 
+// ============================================================
+// تعريف الدوال في النطاق العام
+// ============================================================
 window.renderCodePanel = renderCodePanel;
 window.codeNavigate = codeNavigate;
 window.openFileFromCode = openFileFromCode;
@@ -294,4 +327,4 @@ window.switchContentTab = switchContentTab;
 window.showUnitDescription = showUnitDescription;
 window.dumpVcdData = dumpVcdData;
 
-console.log('[CodePanel] ✅ تم تحميل codePanel.js (مع سجلات VCD التفصيلية)');
+console.log('[CodePanel] ✅ تم تحميل codePanel.js (مع سجلات VCD التفصيلية وتهيئة Animation)');

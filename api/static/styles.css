@@ -690,6 +690,140 @@ header small { opacity: 0.9; font-size: 0.85rem; }
     border-color: #c0392b;
 }
 
+/* ============================================================
+   أنماط شجرة المكونات والسرد الديناميكي (Animation Tab)
+   ============================================================ */
+
+/* شجرة المكونات */
+#moduleTree {
+    max-height: 250px;
+    overflow-y: auto;
+    font-size: 0.85rem;
+    padding: 0.5rem;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+}
+
+#moduleTree ul {
+    list-style: none;
+    padding-right: 1rem;
+    margin: 0;
+}
+
+#moduleTree li {
+    margin: 0.2rem 0;
+}
+
+#moduleTree .tree-node {
+    cursor: pointer;
+    color: var(--primary);
+    padding: 2px 6px;
+    border-radius: 4px;
+    display: inline-block;
+    transition: background 0.2s;
+}
+
+#moduleTree .tree-node:hover {
+    background: #e3f2fd;
+}
+
+#moduleTree .tree-node-selected {
+    background: #d9e9f7;
+    font-weight: bold;
+}
+
+#moduleTree .tree-node-top {
+    font-weight: bold;
+    font-size: 1.05em;
+}
+
+#moduleTree .tree-node-testbench {
+    color: #8e44ad;
+}
+
+#moduleTree .tree-child-list {
+    border-right: 2px dashed #ccc;
+    padding-right: 1rem;
+    margin-right: 0.5rem;
+}
+
+/* تظليل المكونات في SVG */
+.highlight-component {
+    filter: drop-shadow(0 0 8px #e74c3c) !important;
+    stroke: #e74c3c !important;
+    stroke-width: 2.5 !important;
+    transition: all 0.3s ease;
+}
+
+.highlight-component-line {
+    stroke: #e74c3c !important;
+    stroke-width: 3.5 !important;
+    transition: all 0.3s ease;
+}
+
+/* توسيع لوحة السرد */
+#narrativeContent {
+    font-size: 0.9rem;
+    line-height: 1.8;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 0.5rem;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    min-height: 100px;
+}
+
+#narrativeContent p {
+    margin: 0.3rem 0;
+}
+
+#narrativeContent .step-time {
+    color: var(--primary);
+    font-weight: bold;
+}
+
+#narrativeContent .step-signal {
+    color: #c0392b;
+    font-family: monospace;
+}
+
+#narrativeContent .step-highlight {
+    background: #fff3cd;
+    padding: 0 4px;
+    border-radius: 3px;
+}
+
+/* تقسيم السرد والشجرة في الجانب الأيمن */
+.animation-right-section {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.animation-right-section h4 {
+    margin: 0.3rem 0;
+    color: var(--primary);
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: 0.3rem;
+    font-size: 0.95rem;
+}
+
+.animation-right-section .content-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.2rem 0;
+}
+
+#treePanel {
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+    margin-top: 0.3rem;
+}
+
 /* للشاشات الصغيرة */
 @media (max-width: 768px) {
     .container { flex-direction: column; }
@@ -703,5 +837,12 @@ header small { opacity: 0.9; font-size: 0.85rem; }
         border-top: 1px solid var(--border);
         max-height: 300px;
         min-width: unset;
+    }
+    #moduleTree {
+        max-height: 150px;
+    }
+    #narrativeContent {
+        max-height: 200px;
+        min-height: 80px;
     }
 }

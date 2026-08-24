@@ -2,6 +2,7 @@
  * animation.js - وحدة السرد القصصي والرسوم المتحركة لمسار البيانات
  * ✅ تم التصحيح: خرائط الربط هي مصفوفات (Arrays) وليست سلاسل نصية
  * ✅ تم التصحيح: استخدام الإشارات الصحيحة المتغيرة في VCD
+ * ✅ تم الإضافة: شجرة المكونات (Module Tree) والسرد الديناميكي من الخادم
  */
 
 // ============================================================
@@ -99,7 +100,7 @@ const COMPONENT_DESCRIPTIONS = {
 
 function findBestSignal(candidates, signalMap) {
     console.log('[Animation] 🔍 findBestSignal دخلت بـ:', candidates);
-    
+
     // التحقق من أن candidates هي مصفوفة
     if (!Array.isArray(candidates)) {
         console.warn('[Animation] ⚠️ candidates ليست مصفوفة! القيمة:', candidates);
@@ -107,7 +108,7 @@ function findBestSignal(candidates, signalMap) {
     }
 
     const signalNames = Object.keys(signalMap);
-    
+
     // 1. التطابق التام
     for (const cand of candidates) {
         if (signalMap[cand]) {
@@ -193,7 +194,7 @@ function decodeInstruction(instructionHex) {
     }
     const num = parseInt(instructionHex.replace('0x', ''), 16);
     if (isNaN(num)) return { opcode: 'NOP', rs: 0, rt: 0, rd: 0, imm: 0, funct: 0, name: 'NOP', type: 'NOP' };
-    
+
     const opcode = (num >> 26) & 0x3F;
     const rs = (num >> 21) & 0x1F;
     const rt = (num >> 16) & 0x1F;
@@ -202,7 +203,7 @@ function decodeInstruction(instructionHex) {
     const funct = num & 0x3F;
     const imm = num & 0xFFFF;
     const target = num & 0x3FFFFFF;
-    
+
     const opMap = {
         0x00: { name: 'R-type', type: 'R' },
         0x08: { name: 'addi', type: 'I' },
@@ -216,7 +217,7 @@ function decodeInstruction(instructionHex) {
         0x02: { name: 'j', type: 'J' },
         0x03: { name: 'jal', type: 'J' }
     };
-    
+
     const functMap = {
         0x20: 'add',
         0x22: 'sub',
@@ -226,7 +227,7 @@ function decodeInstruction(instructionHex) {
         0x2A: 'slt',
         0x08: 'jr'
     };
-    
+
     let instrName = 'unknown';
     let instrType = 'R';
     if (opcode === 0x00) {
@@ -239,7 +240,7 @@ function decodeInstruction(instructionHex) {
             instrType = info.type;
         }
     }
-    
+
     return {
         opcode: opcode,
         rs: rs,
@@ -255,12 +256,12 @@ function decodeInstruction(instructionHex) {
 }
 
 // ============================================================
-// 7.  بناء السرد القصصي
+// 7.  بناء السرد القصصي (الثابت)
 // ============================================================
 
 function buildInitialNarrative() {
     let html = '';
-    
+
     html += `<div class="step"><span class="title">🔍 وصف المعالج Honeybee</span><br>`;
     html += `<span class="detail">يتكون المعالج من الوحدات التالية:</span><br>`;
     for (const [key, comp] of Object.entries(COMPONENT_DESCRIPTIONS)) {
@@ -272,13 +273,13 @@ function buildInitialNarrative() {
     html += `ALU → result → Data Memory (address) أو Register File (write_data)<br>`;
     html += `Control Unit → إشارات التحكم لجميع الوحدات.</span>`;
     html += `</div>`;
-    
+
     html += `<div class="step"><span class="title">⚙️ منصة الاختبار (Testbench)</span><br>`;
     html += `<span class="detail">يحتوي برنامج الاختبار على 24 تعليمة تختبر جميع العمليات: الحسابية، المنطقية، نقل البيانات، والقفزات.</span><br>`;
     html += `<span class="detail">سيتم عرض كل تعليمة مع مدخلاتها، النتيجة المتوقعة، والنتيجة الفعلية.</span><br>`;
     html += `<span class="detail">🔵 <strong>الأزرق</strong>: لم تنفذ بعد، 🟢 <strong>الأخضر</strong>: تطابق، 🔴 <strong>الأحمر</strong>: لا تطابق.</span>`;
     html += `</div>`;
-    
+
     narrativeContent.innerHTML = html;
 }
 
@@ -287,13 +288,13 @@ function updateNarrative(time, index) {
     const instr = formatValue(getSignalValueAtTime(textSignalMap.text_instruction, time));
     const alu = formatValue(getSignalValueAtTime(textSignalMap.text_alu_result, time));
     const mem = formatValue(getSignalValueAtTime(textSignalMap.text_mem_data, time));
-    
+
     const decoded = decodeInstruction(instr);
-    
+
     let html = '';
     const stepTitle = `⏱️ الزمن = ${time} ns (الفهرس ${index})`;
     html += `<div class="step"><span class="title">${stepTitle}</span><br>`;
-    
+
     html += `<span class="detail"><strong>التعليمة:</strong> `;
     if (decoded.name !== 'unknown' && decoded.name !== 'NOP') {
         html += `${decoded.name} (opcode: 0x${decoded.opcode.toString(16)})`;
@@ -308,15 +309,15 @@ function updateNarrative(time, index) {
         html += `NOP (لا توجد تعليمة)`;
     }
     html += `</span><br>`;
-    
+
     html += `<span class="detail"><strong>PC:</strong> ${pc}</span><br>`;
     html += `<span class="detail"><strong>التعليمة (خام):</strong> ${instr}</span><br>`;
     html += `<span class="detail"><strong>نتيجة ALU:</strong> ${alu}</span><br>`;
     html += `<span class="detail"><strong>بيانات الذاكرة:</strong> ${mem}</span><br>`;
-    
+
     const expected = animationState.expectedValues;
     const hasExpected = Object.keys(expected.registers).length > 0 || Object.keys(expected.memory).length > 0;
-    
+
     if (hasExpected && index >= animationState.timePoints.length - 2) {
         html += `<br><span class="detail"><strong>📊 مقارنة النتائج النهائية:</strong></span><br>`;
         for (const [regNum, expVal] of Object.entries(expected.registers)) {
@@ -333,9 +334,9 @@ function updateNarrative(time, index) {
     } else {
         html += `<br><span class="detail match-info">⏳ جاري تنفيذ التعليمات...</span>`;
     }
-    
+
     html += `</div>`;
-    
+
     if (index >= animationState.timePoints.length - 1) {
         const finalPass = window.state.lastVcdData && window.state.lastVcdData.pass === true;
         html += `<div class="summary ${finalPass ? '' : 'fail'}">`;
@@ -346,13 +347,13 @@ function updateNarrative(time, index) {
         }
         html += `</div>`;
     }
-    
+
     narrativeContent.innerHTML = html;
     narrativeContent.scrollTop = narrativeContent.scrollHeight;
 }
 
 // ============================================================
-// 8.  تهيئة الحركة
+// 8.  تهيئة الحركة (من بيانات VCD)
 // ============================================================
 
 function initAnimation(vcdData) {
@@ -567,7 +568,7 @@ function resetAnimation() {
 }
 
 // ============================================================
-// 11. ربط الأحداث
+// 11. ربط الأحداث الأساسية
 // ============================================================
 
 if (animPlayBtn) animPlayBtn.addEventListener('click', playAnimation);
@@ -581,7 +582,7 @@ if (animSpeedInput) {
         const period = 1100 - val * 100; // 1->1000ms, 10->100ms
         animationState.speed = Math.max(100, period);
         console.log(`[Animation] 🎚 تغيير السرعة إلى: ${val} (الفترة: ${animationState.speed}ms)`);
-        
+
         if (animationState.playing) {
             const wasPlaying = animationState.playing;
             pauseAnimation();
@@ -593,9 +594,336 @@ if (animSpeedInput) {
 }
 
 // ============================================================
-// 12. تعريف الدوال في النطاق العام
+// 12. ✅ إضافات جديدة: شجرة المكونات والسرد الديناميكي
 // ============================================================
 
+// ============================================================
+// 12.1 جلب وعرض شجرة المكونات
+// ============================================================
+async function loadModuleTree(projectId) {
+    console.log('[Animation] جلب شجرة المكونات للمشروع:', projectId);
+    const container = document.getElementById('moduleTree');
+    if (!container) {
+        console.warn('[Animation] ⚠️ عنصر moduleTree غير موجود');
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/animation/tree?project_id=${projectId}`, {
+            headers: { 'Authorization': `Bearer ${window.state.authToken}` }
+        });
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'فشل تحميل الشجرة');
+        }
+        const treeData = await response.json();
+        console.log('[Animation] تم استلام بيانات الشجرة:', treeData);
+        renderTree(treeData, container);
+
+        // عرض الوصف الافتراضي للوحدة العليا في لوحة السرد
+        if (treeData.description) {
+            document.getElementById('narrativeContent').innerHTML = `<p>${treeData.description}</p>`;
+        }
+    } catch (err) {
+        console.error('[Animation] خطأ في تحميل الشجرة:', err);
+        container.innerHTML = `<p style="color: red;">❌ فشل تحميل الشجرة: ${err.message}</p>`;
+    }
+}
+
+function renderTree(node, container) {
+    if (!node) return;
+    const ul = document.createElement('ul');
+    ul.style.listStyle = 'none';
+    ul.style.paddingRight = '1rem';
+    ul.style.margin = '0';
+
+    const li = document.createElement('li');
+    li.style.margin = '0.2rem 0';
+
+    const span = document.createElement('span');
+    span.textContent = node.module_name || 'غير معروف';
+    span.style.cursor = 'pointer';
+    span.style.color = 'var(--primary)';
+    span.style.fontWeight = node.is_top ? 'bold' : 'normal';
+    span.style.fontSize = node.is_top ? '1.1em' : '0.95em';
+
+    // إضافة أيقونة للوحدة العليا أو testbench
+    let icon = '📦';
+    if (node.is_top) icon = '🏷️';
+    if (node.is_testbench) icon = '🧪';
+    span.textContent = `${icon} ${span.textContent}`;
+
+    // إضافة كلاسات CSS للتمييز
+    if (node.is_top) span.classList.add('tree-node-top');
+    if (node.is_testbench) span.classList.add('tree-node-testbench');
+    span.classList.add('tree-node');
+
+    // عند النقر على العقدة، عرض وصفها في لوحة السرد
+    span.addEventListener('click', () => {
+        const narrativeContentEl = document.getElementById('narrativeContent');
+        if (node.description) {
+            narrativeContentEl.innerHTML = `<p>${node.description}</p>`;
+        } else {
+            narrativeContentEl.innerHTML = `<p>لا يوجد وصف لهذه الوحدة.</p>`;
+        }
+        // إزالة التحديد السابق
+        document.querySelectorAll('.tree-node-selected').forEach(el => el.classList.remove('tree-node-selected'));
+        span.classList.add('tree-node-selected');
+        span.style.backgroundColor = '#e3f2fd';
+        span.style.padding = '2px 6px';
+        span.style.borderRadius = '4px';
+
+        // 🔍 تسليط الضوء على المكون في SVG (اختياري)
+        if (node.module_name) {
+            highlightComponents([node.module_name]);
+        }
+    });
+
+    li.appendChild(span);
+
+    // معالجة الأبناء
+    if (node.children && node.children.length > 0) {
+        const childUl = document.createElement('ul');
+        childUl.style.listStyle = 'none';
+        childUl.style.paddingRight = '1.5rem';
+        childUl.style.margin = '0';
+        childUl.style.borderRight = '2px dashed #ccc';
+        childUl.className = 'tree-child-list';
+
+        node.children.forEach(child => {
+            const childLi = document.createElement('li');
+            renderTree(child, childLi); // تعاودي
+            childUl.appendChild(childLi);
+        });
+        li.appendChild(childUl);
+    }
+
+    ul.appendChild(li);
+    container.appendChild(ul);
+}
+
+// ============================================================
+// 12.2 جلب السرد الديناميكي من الخادم
+// ============================================================
+async function loadDynamicNarrative(projectId) {
+    console.log('[Animation] جلب السرد الديناميكي للمشروع:', projectId);
+    try {
+        const response = await fetch(`/api/animation/narrative`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${window.state.authToken}`
+            },
+            body: JSON.stringify({ project_id: projectId })
+        });
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'فشل جلب السرد');
+        }
+        const data = await response.json();
+        window.animationSteps = data.steps || [];
+        window.currentStepIndex = -1;
+        console.log(`[Animation] تم تحميل ${window.animationSteps.length} خطوة سردية`);
+
+        // إذا كانت هناك خطوات، نعرض أول خطوة تلقائياً
+        if (window.animationSteps.length > 0) {
+            document.getElementById('narrativeContent').innerHTML = `<p>${window.animationSteps[0].text}</p>`;
+        } else {
+            document.getElementById('narrativeContent').innerHTML = '<p>⚠️ لا توجد بيانات سردية متاحة. حاول تشغيل المحاكاة مرة أخرى.</p>';
+        }
+    } catch (err) {
+        console.error('[Animation] خطأ في جلب السرد الديناميكي:', err);
+        document.getElementById('narrativeContent').innerHTML = `<p style="color: red;">❌ فشل تحميل السرد: ${err.message}</p>`;
+    }
+}
+
+// ============================================================
+// 12.3 عرض خطوة معينة من السرد
+// ============================================================
+function showStep(index) {
+    const steps = window.animationSteps;
+    if (!steps || steps.length === 0) return;
+    if (index < 0) index = 0;
+    if (index >= steps.length) {
+        // نهاية السرد
+        document.getElementById('narrativeContent').innerHTML = '<p>✅ نهاية السرد. اضغط "إعادة" للبدء من جديد.</p>';
+        highlightComponents([]);
+        return;
+    }
+
+    const step = steps[index];
+    const narrativeContentEl = document.getElementById('narrativeContent');
+    narrativeContentEl.innerHTML = `<p>${step.text}</p>`;
+    narrativeContentEl.scrollTop = narrativeContentEl.scrollHeight;
+
+    // تظليل المكونات في SVG
+    highlightComponents(step.highlight || []);
+
+    // تحديث شريط الوقت إذا كان موجوداً
+    const timeLabel = document.getElementById('animTimeLabel');
+    if (timeLabel && step.time !== undefined) {
+        timeLabel.textContent = `Time: ${step.time} ns`;
+    }
+
+    // تحديث currentStepIndex
+    window.currentStepIndex = index;
+}
+
+// ============================================================
+// 12.4 تظليل المكونات في SVG
+// ============================================================
+function highlightComponents(componentNames) {
+    // إزالة كل التظليل السابق
+    document.querySelectorAll('.highlight-component').forEach(el => {
+        el.classList.remove('highlight-component');
+        el.style.filter = 'none';
+        el.style.stroke = '';
+    });
+    document.querySelectorAll('.highlight-component-line').forEach(el => {
+        el.classList.remove('highlight-component-line');
+        el.style.filter = 'none';
+        el.style.stroke = '';
+        el.style.strokeWidth = '';
+    });
+
+    if (!componentNames || componentNames.length === 0) return;
+
+    componentNames.forEach(name => {
+        // البحث عن عناصر SVG تحوي المعرف المطلوب (id أو جزء من id)
+        // نبحث عن id مطابق تام أولاً
+        let el = document.getElementById(name);
+        if (!el) {
+            // قد يكون الاسم مع مسار (مثل uut.pc)، نأخذ الجزء الأخير
+            const shortName = name.split('.').pop();
+            el = document.getElementById(shortName);
+            // أيضاً نبحث عن المربعات بالاسم
+            if (!el) {
+                el = document.getElementById(`${shortName}_box`);
+            }
+        }
+        if (el) {
+            el.classList.add('highlight-component');
+            // إذا كان عنصر سلك (line)، نستخدم كلاس مختلف
+            if (el.tagName === 'line' || el.tagName === 'path') {
+                el.classList.add('highlight-component-line');
+                el.style.stroke = '#e74c3c';
+                el.style.strokeWidth = '3.5';
+            } else {
+                // للمستطيلات والدوائر، نضيف توهجاً
+                el.style.filter = 'drop-shadow(0 0 8px #e74c3c)';
+                el.style.stroke = '#e74c3c';
+                el.style.strokeWidth = '2.5';
+            }
+        }
+    });
+}
+
+// ============================================================
+// 12.5 تهيئة تبويب Animation
+// ============================================================
+function initAnimationTab(projectId) {
+    console.log('[Animation] تهيئة تبويب Animation للمشروع:', projectId);
+
+    // 1. تحميل شجرة المكونات
+    loadModuleTree(projectId);
+
+    // 2. إذا كان هناك VCD محفوظ، نحاول تحميل السرد الديناميكي
+    if (window.state.lastVcdData) {
+        loadDynamicNarrative(projectId);
+    } else {
+        // نعرض رسالة للمستخدم
+        const narrativeEl = document.getElementById('narrativeContent');
+        if (narrativeEl) {
+            narrativeEl.innerHTML = '<p>⚠️ لم يتم تشغيل المحاكاة بعد. قم بتشغيل المحاكاة أولاً لعرض السرد الديناميكي.</p>';
+        }
+    }
+}
+
+// ============================================================
+// 12.6 ربط أزرار التحكم بالوظائف الجديدة (توسيع)
+// ============================================================
+// نضيف مستمعات جديدة للأزرار دون إزالة المستمعات القديمة
+document.addEventListener('DOMContentLoaded', function() {
+    const playBtn = document.getElementById('animPlayBtn');
+    const pauseBtn = document.getElementById('animPauseBtn');
+    const stepBtn = document.getElementById('animStepBtn');
+    const resetBtn = document.getElementById('animResetBtn');
+
+    if (playBtn) {
+        // نضيف مستمع إضافي (بدون إزالة المستمع القديم)
+        playBtn.addEventListener('click', function() {
+            // إذا كانت هناك خطوات سردية ديناميكية، نستخدمها بدلاً من VCD
+            if (window.animationSteps && window.animationSteps.length > 0) {
+                // نوقف التشغيل الحالي إذا كان موجوداً
+                if (window.animationInterval) clearInterval(window.animationInterval);
+                window.currentStepIndex = -1;
+                window.animationInterval = setInterval(() => {
+                    if (window.currentStepIndex < window.animationSteps.length - 1) {
+                        window.currentStepIndex++;
+                        showStep(window.currentStepIndex);
+                    } else {
+                        clearInterval(window.animationInterval);
+                        window.animationInterval = null;
+                    }
+                }, 1500); // تأخير 1.5 ثانية بين الخطوات
+            }
+        });
+    }
+
+    if (pauseBtn) {
+        pauseBtn.addEventListener('click', function() {
+            if (window.animationInterval) {
+                clearInterval(window.animationInterval);
+                window.animationInterval = null;
+            }
+        });
+    }
+
+    if (stepBtn) {
+        stepBtn.addEventListener('click', function() {
+            if (window.animationSteps && window.animationSteps.length > 0) {
+                if (window.currentStepIndex < window.animationSteps.length - 1) {
+                    window.currentStepIndex++;
+                    showStep(window.currentStepIndex);
+                } else {
+                    document.getElementById('narrativeContent').innerHTML = '<p>✅ نهاية السرد.</p>';
+                }
+            }
+        });
+    }
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function() {
+            if (window.animationInterval) {
+                clearInterval(window.animationInterval);
+                window.animationInterval = null;
+            }
+            window.currentStepIndex = -1;
+            document.getElementById('narrativeContent').innerHTML = '<p>🔍 اضغط "تشغيل" أو "خطوة" لبدء السرد.</p>';
+            highlightComponents([]);
+            const timeLabel = document.getElementById('animTimeLabel');
+            if (timeLabel) timeLabel.textContent = 'Time: 0 ns';
+            // إعادة تعيين التظليل
+            document.querySelectorAll('.highlight-component').forEach(el => {
+                el.classList.remove('highlight-component');
+                el.style.filter = 'none';
+                el.style.stroke = '';
+            });
+            document.querySelectorAll('.highlight-component-line').forEach(el => {
+                el.classList.remove('highlight-component-line');
+                el.style.filter = 'none';
+                el.style.stroke = '';
+                el.style.strokeWidth = '';
+            });
+        });
+    }
+});
+
+// ============================================================
+// 13. تعريف الدوال في النطاق العام
+// ============================================================
+
+// الدوال الأساسية
 window.initAnimation = initAnimation;
 window.playAnimation = playAnimation;
 window.pauseAnimation = pauseAnimation;
@@ -604,4 +932,12 @@ window.resetAnimation = resetAnimation;
 window.goToIndex = goToIndex;
 window.decodeInstruction = decodeInstruction;
 
-console.log('[Animation] ✅ تم تحميل animation.js (النسخة النهائية المُصحّحة)');
+// الدوال الجديدة
+window.loadModuleTree = loadModuleTree;
+window.renderTree = renderTree;
+window.showStep = showStep;
+window.highlightComponents = highlightComponents;
+window.loadDynamicNarrative = loadDynamicNarrative;
+window.initAnimationTab = initAnimationTab;
+
+console.log('[Animation] ✅ تم تحميل animation.js (النسخة النهائية المُصحّحة مع دعم الشجرة والسرد الديناميكي)');

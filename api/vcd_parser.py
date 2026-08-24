@@ -200,3 +200,110 @@ def parse_vcd(vcd_path: Path) -> dict:
         import traceback
         logger.error(traceback.format_exc())
         return None
+
+
+# ============================================================
+# ✅ دالة استخراج الإشارات الرئيسية (مضافة حديثاً)
+# ============================================================
+def extract_key_signals(vcd_data: dict) -> dict:
+    """
+    استخراج الإشارات المهمة من بيانات VCD.
+    تستخدم هذه الدالة في توليد السرد الديناميكي للرسوم المتحركة.
+
+    المخرجات: قاموس {اسم_الإشارة: [(زمن1, قيمة1), (زمن2, قيمة2), ...]}
+    """
+    if not vcd_data:
+        logger.warning("⚠️ vcd_data فارغ أو غير موجود")
+        return {}
+
+    if 'signals' not in vcd_data:
+        logger.warning("⚠️ لا يوجد مفتاح 'signals' في vcd_data")
+        return {}
+
+    # القائمة المستهدفة من الإشارات (الأكثر أهمية لفهم عمل المعالج)
+    target_patterns = [
+        'pc',           # عداد البرنامج
+        'pc_reg',       # سجل عداد البرنامج
+        'instruction',  # التعليمات الحالية
+        'alu_result',   # نتيجة ALU
+        'write_data',   # بيانات الكتابة إلى ملف السجلات
+        'reg_write',    # إشارة تمكين الكتابة في ملف السجلات
+        'clk',          # إشارة الساعة
+        'reset',        # إشارة إعادة الضبط
+        'mem_read',     # تمكين القراءة من الذاكرة
+        'mem_write',    # تمكين الكتابة في الذاكرة
+        'branch',       # إشارة القفز الشرطي
+        'jump',         # إشارة القفز غير الشرطي
+        'zero'          # إشارة صفر من ALU
+    ]
+
+    key_signals = {}
+    signals = vcd_data.get('signals', [])
+
+    for sig in signals:
+        name = sig.get('name', '')
+        values = sig.get('values', [])
+
+        if not values:
+            continue
+
+        # نبحث عن تطابق تام أو تطابق جزئي مع الأنماط المستهدفة
+        for target in target_patterns:
+            # تطابق تام
+            if name == target:
+                key_signals[name] = values
+                break
+            # تطابق مع نهاية الاسم (مثل uut.pc)
+            if name.endswith('.' + target):
+                key_signals[name] = values
+                break
+            # تطابق جزئي (مثل cpu_top.pc_reg)
+            if target in name:
+                key_signals[name] = values
+                break
+
+    logger.info(f"📊 تم استخراج {len(key_signals)} إشارة رئيسية من VCD")
+    if key_signals:
+        logger.debug(f"   الإشارات المستخرجة: {', '.join(key_signals.keys())}")
+
+    return key_signals
+
+
+def get_signal_value_at_time(signal_values: list, time: int) -> str:
+    """
+    الحصول على قيمة إشارة عند زمن معين.
+    تعيد آخر قيمة مسجلة قبل أو عند الزمن المطلوب.
+    """
+    if not signal_values:
+        return "0"
+
+    last_value = "0"
+    for t, val in signal_values:
+        if t <= time:
+            last_value = val
+        else:
+            break
+    return last_value
+
+
+def format_vcd_value(value: str, width: int = None) -> str:
+    """
+    تنسيق قيمة VCD لعرضها بشكل مفهوم.
+    تحول القيم الثنائية الطويلة إلى نظام سداسي عشري.
+    """
+    if not value:
+        return "0"
+
+    # إذا كانت القيمة تحتوي على x أو z، نعيدها كما هي
+    if any(c in 'xzXZ' for c in value):
+        return value
+
+    # إذا كانت القيمة ثنائية وطولها > 4، نحولها إلى سداسي عشري
+    if all(c in '01' for c in value) and len(value) > 4:
+        try:
+            hex_val = hex(int(value, 2))
+            return hex_val
+        except ValueError:
+            return value
+
+    return value

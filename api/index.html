@@ -178,10 +178,10 @@
                     </div>
                 </div>
 
-                <!-- لوحة Animation (مُحدّثة مع لوحة السرد) -->
+                <!-- لوحة Animation (مُحدّثة مع شجرة المكونات والسرد) -->
                 <div id="animationPanel" class="panel-content" style="display:none;">
                     <div class="animation-layout">
-                        <!-- الجانب الأيمن (أو الرئيسي): المخطط + أدوات التحكم -->
+                        <!-- الجانب الأيسر: المخطط + أدوات التحكم -->
                         <div class="animation-left">
                             <div class="animation-controls">
                                 <button id="animPlayBtn">▶ تشغيل</button>
@@ -223,12 +223,26 @@
                                 </svg>
                             </div>
                         </div>
-                        <!-- الجانب الأيسر: لوحة السرد القصصي -->
+
+                        <!-- الجانب الأيمن: السرد القصصي + شجرة المكونات -->
                         <div class="animation-right">
-                            <div id="narrativePanel">
+                            <!-- قسم السرد القصصي -->
+                            <div class="animation-right-section" style="flex: 2;">
                                 <h4>📖 السرد القصصي</h4>
-                                <div id="narrativeContent">
-                                    <p>🔍 انتظر حتى تبدأ المحاكاة...</p>
+                                <div class="content-scroll" id="narrativeContentWrapper">
+                                    <div id="narrativeContent">
+                                        <p>🔍 انتظر حتى تبدأ المحاكاة...</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- قسم شجرة المكونات -->
+                            <div class="animation-right-section" id="treePanel" style="flex: 1; border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.3rem;">
+                                <h4>🌳 شجرة المكونات</h4>
+                                <div class="content-scroll" id="moduleTreeWrapper">
+                                    <div id="moduleTree">
+                                        <p style="color: #999; font-size: 0.85rem;">⏳ جاري تحميل الشجرة...</p>
+                                    </div>
                                 </div>
                             </div>
                         </div>

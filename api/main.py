@@ -44,7 +44,8 @@ except Exception as e:
 
 try:
     logger.info("محاولة استيراد routers...")
-    from routers import auth, projects, templates, simulation, export_import
+    # ✅ إضافة animation إلى قائمة الاستيراد
+    from routers import auth, projects, templates, simulation, export_import, animation
     logger.info("✅ تم استيراد routers")
 except Exception as e:
     logger.error(f"❌ فشل استيراد routers: {e}")
@@ -114,6 +115,17 @@ try:
     logger.info("✅ تم تسجيل روتر التصدير/الاستيراد")
 except Exception as e:
     logger.error(f"❌ فشل تسجيل روتر التصدير/الاستيراد: {e}")
+    sys.exit(1)
+
+# ============================================================
+# ✅ تسجيل روتر الرسوم المتحركة (Animation)
+# ============================================================
+try:
+    logger.info("تسجيل روتر الرسوم المتحركة...")
+    app.include_router(animation.router)
+    logger.info("✅ تم تسجيل روتر الرسوم المتحركة")
+except Exception as e:
+    logger.error(f"❌ فشل تسجيل روتر الرسوم المتحركة: {e}")
     sys.exit(1)
 
 # ============================================================
