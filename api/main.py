@@ -163,5 +163,10 @@ logger.info("=" * 80)
 # 9. (اختياري) تشغيل مباشر للتشخيص
 # ============================================================
 if __name__ == "__main__":
+    import os
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000, reload=True)
+
+    # debugpy + uvicorn reload can crash with SystemExit 3 during attach/restart.
+    # Keep reload only for normal CLI runs, not for debugger sessions.
+    is_debug_session = "debugpy" in sys.modules or os.environ.get("DEBUGPY_RUNNING") == "1"
+    uvicorn.run(app, host="127.0.0.1", port=8000, reload=not is_debug_session)

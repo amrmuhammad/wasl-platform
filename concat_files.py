@@ -1,7 +1,7 @@
 import os
 
 # Only look for these extensions
-TARGET_EXTENSIONS = ('.js', '.py', '.html', '.css')
+TARGET_EXTENSIONS = ('.js', '.py', '.html', '.css', '.tex')
 
 # Folders to ignore (common dependency/cache folders)
 IGNORE_DIRS = {'node_modules', '.git', '__pycache__', 'venv', 'dist', 'build', '.vscode', 'idea'}

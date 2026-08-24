@@ -3,6 +3,7 @@
  * ✅ تم التصحيح: خرائط الربط هي مصفوفات (Arrays) وليست سلاسل نصية
  * ✅ تم التصحيح: استخدام الإشارات الصحيحة المتغيرة في VCD
  * ✅ تم الإضافة: شجرة المكونات (Module Tree) والسرد الديناميكي من الخادم
+ * ✅ تم الإصلاح: استدعاء initAnimation في initAnimationTab لملء timePoints
  */
 
 // ============================================================
@@ -819,19 +820,23 @@ function highlightComponents(componentNames) {
 }
 
 // ============================================================
-// 12.5 تهيئة تبويب Animation
+// 12.5 تهيئة تبويب Animation (✅ تم التعديل هنا)
 // ============================================================
 function initAnimationTab(projectId) {
     console.log('[Animation] تهيئة تبويب Animation للمشروع:', projectId);
 
-    // 1. تحميل شجرة المكونات
+    // 1. تحميل شجرة المكونات (Static)
     loadModuleTree(projectId);
 
-    // 2. إذا كان هناك VCD محفوظ، نحاول تحميل السرد الديناميكي
+    // 2. التحقق من وجود بيانات VCD محفوظة
     if (window.state.lastVcdData) {
+        // ✅ التعديل الأساسي: استدعاء initAnimation لملء timePoints والإشارات
+        initAnimation(window.state.lastVcdData);
+        
+        // 3. تحميل السرد الديناميكي (Dynamic Narrative)
         loadDynamicNarrative(projectId);
     } else {
-        // نعرض رسالة للمستخدم
+        // نعرض رسالة للمستخدم بأنه يجب تشغيل المحاكاة أولاً
         const narrativeEl = document.getElementById('narrativeContent');
         if (narrativeEl) {
             narrativeEl.innerHTML = '<p>⚠️ لم يتم تشغيل المحاكاة بعد. قم بتشغيل المحاكاة أولاً لعرض السرد الديناميكي.</p>';
