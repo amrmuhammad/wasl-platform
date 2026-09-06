@@ -1,0 +1,16 @@
+<!-- نافذة المصادقة -->
+<div id="authModal" class="modal" style="display:none;">
+    <div class="modal-content">
+        <span class="modal-close" onclick="hideAuthModal()">&times;</span>
+        <h2 id="authModalTitle">تسجيل الدخول</h2>
+        <div id="signupFields" style="display:none;">
+            <input type="text" id="signupName" placeholder="الاسم الكامل">
+        </div>
+        <input type="email" id="authEmail" placeholder="البريد الإلكتروني">
+        <input type="password" id="authPassword" placeholder="كلمة المرور">
+        <button onclick="submitAuth()">دخول</button>
+        <p style="margin-top:0.5rem;text-align:center;">
+            <a href="#" onclick="toggleAuthMode();return false;" id="toggleAuthLink">إنشاء حساب</a>
+        </p>
+    </div>
+</div>

@@ -146,13 +146,9 @@ function switchContentTab(panelId) {
     } else if (panelId === 'animation') {
         console.log('[CodePanel] 🔍 تحضير لتهيئة Animation...');
         
-        // ============================================================
-        // ✅ تهيئة شجرة المكونات والسرد الديناميكي (الميزة الجديدة)
-        // ============================================================
         if (window.state.currentProjectId) {
             console.log(`[CodePanel] تهيئة Animation للمشروع: ${window.state.currentProjectId}`);
             
-            // التحقق من وجود دالة initAnimationTab في animation.js
             if (typeof window.initAnimationTab === 'function') {
                 try {
                     window.initAnimationTab(window.state.currentProjectId);
@@ -165,17 +161,9 @@ function switchContentTab(panelId) {
                 console.warn('[CodePanel] ⚠️ دالة initAnimationTab غير معرفة، تأكد من تحميل animation.js');
                 console.warn('[CodePanel] سيتم استخدام التهيئة القديمة (VCD فقط)');
                 
-                // ============================================================
-                // التهيئة القديمة (للتوافق مع الإصدارات السابقة)
-                // ============================================================
                 if (window.state.lastVcdData) {
                     console.log('[CodePanel] ✅ توجد بيانات VCD في الذاكرة.');
                     dumpVcdData(window.state.lastVcdData, 'قبل استدعاء initAnimation');
-                    
-                    console.log('[CodePanel] 📌 معلومات إضافية:');
-                    console.log(`  - lastVcdData موجود: ${!!window.state.lastVcdData}`);
-                    console.log(`  - عدد الإشارات: ${window.state.lastVcdData.signals?.length || 0}`);
-                    console.log(`  - max_time: ${window.state.lastVcdData.max_time || 'غير محدد'}`);
                     
                     if (window.animationState && window.animationState.signalData) {
                         const signalDataKeys = Object.keys(window.animationState.signalData);
@@ -214,6 +202,13 @@ function switchContentTab(panelId) {
                     }
                 }
             }
+            
+            // ✅ استدعاء المقسم بعد تهيئة Animation
+            setTimeout(() => {
+                if (typeof initAnimationSplitter === 'function') {
+                    initAnimationSplitter();
+                }
+            }, 400);
         } else {
             console.warn('[CodePanel] ⚠️ لا يوجد مشروع مفتوح، لا يمكن تهيئة Animation');
             const narrativeEl = document.getElementById('narrativeContent');

@@ -78,6 +78,13 @@ async function init() {
     initBottomSplitter();
     initResultsWaveSplitter();
 
+    // ✅ تهيئة مقسم Animation (سيتم تنشيطه عند فتح التبويب)
+    setTimeout(() => {
+        if (typeof initAnimationSplitter === 'function') {
+            initAnimationSplitter();
+        }
+    }, 500);
+
     // حفظ فوري عند مغادرة الصفحة أو إخفائها
     window.addEventListener('beforeunload', () => {
         console.log('[Main] حدث beforeunload: حفظ قبل مغادرة الصفحة');

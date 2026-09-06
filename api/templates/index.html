@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block body %}
+    {% include "partials/header.html" %}
+    {% include "partials/auth_modal.html" %}
+    {% include "partials/project_modal.html" %}
+
+    <div class="container">
+        {% include "partials/sidebar.html" %}
+
+        <div class="splitter-vertical" id="sidebarSplitter"></div>
+
+        <main class="editor-pane">
+            <div class="repo-header">
+                <div class="repo-identity">
+                    <span id="repoUser">مستخدم</span>
+                    <span class="repo-sep">/</span>
+                    <span id="repoProject" onclick="showRepoCode()" style="cursor:pointer;">مشروع</span>
+                </div>
+                <div class="repo-actions">
+                    <button id="addFileBtnRepo">+ ملف</button>
+                    <button id="addFolderBtnRepo">+ مجلد</button>
+                    <button id="exportBtn">Export</button>
+                    <button id="importBtn">Import</button>
+                    <input type="file" id="importFileInput" accept=".zip" style="display:none;">
+                </div>
+            </div>
+
+            <div class="content-tabs" id="contentTabs">
+                <button class="content-tab active" data-panel="code">Code</button>
+                <button class="content-tab" data-panel="schematic">Schematic</button>
+                <button class="content-tab" data-panel="animation">Animation</button>
+                <button class="content-tab" data-panel="issues">Issues</button>
+                <button class="content-tab" data-panel="pulls">Pull Requests</button>
+            </div>
+
+            <div class="content-area" id="contentArea">
+                {% include "partials/code_panel.html" %}
+                {% include "partials/schematic_panel.html" %}
+                {% include "partials/animation_panel.html" %}
+                {% include "partials/issues_panel.html" %}
+                {% include "partials/pulls_panel.html" %}
+            </div>
+        </main>
+    </div>
+{% endblock %}

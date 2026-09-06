@@ -42,8 +42,6 @@ def build_module_tree_from_files(file_contents: List[Dict[str, str]]) -> Optiona
             file_paths.append(str(file_path))
             logger.debug(f"   ✅ تم حفظ {file_data['name']} في {file_path}")
 
-        #breakpoint()
-
         # تحليل الملفات باستخدام pyverilog
         try:
             logger.info("🔄 محاولة تحليل AST باستخدام pyverilog...")
@@ -65,7 +63,7 @@ def build_module_tree_from_files(file_contents: List[Dict[str, str]]) -> Optiona
                 mod_node = ModuleNode(name=node.name)
                 logger.debug(f"   ✅ الوحدة: {node.name}")
                 # استخراج المنافذ
-                for item in node.items:
+                for item in node.portlist.ports:
                     if isinstance(item, Ioport):
                         for child in item.children():
                             if isinstance(child, Input):

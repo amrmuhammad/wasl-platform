@@ -9,6 +9,8 @@ from narrative_engine import generate_static_narrative, generate_dynamic_narrati
 from vcd_parser import parse_vcd
 from pathlib import Path
 import logging
+import os
+import traceback
 
 router = APIRouter(prefix="/api/animation", tags=["animation"])
 logger = logging.getLogger("wasl")
@@ -21,7 +23,7 @@ async def get_module_tree(
     db: Session = Depends(get_db)
 ):
     """
-    إرجاع الشجرة الهرمية للمشروع مع السرد الثابت.
+    إرجاع الشجرة الهرمية للمشروع مع السرد الثابت، مع إضافة علم new_animation.
     """
     logger.info(f"🌳 طلب شجرة المكونات للمشروع {project_id}")
 
@@ -51,13 +53,7 @@ async def get_module_tree(
 
     # بناء الشجرة
     logger.info("🔄 استدعاء build_module_tree_from_files...")
-    try:
-        root_node = build_module_tree_from_files(file_contents)
-    except Exception as e:
-        logger.error(f"❌ استثناء أثناء بناء الشجرة: {e}")
-        logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"فشل تحليل ملفات Verilog: {str(e)}")
-
+    root_node = build_module_tree_from_files(file_contents)
     if not root_node:
         logger.error("❌ فشل تحليل ملفات Verilog (العقدة الجذرية فارغة)")
         raise HTTPException(status_code=500, detail="فشل تحليل ملفات Verilog (العقدة الجذرية فارغة)")
@@ -69,18 +65,39 @@ async def get_module_tree(
     narrative_data = generate_static_narrative(root_node)
     logger.info("✅ تم توليد السرد الثابت")
 
-    return narrative_data
+    # قراءة متغير البيئة وتحويله إلى قيمة منطقية
+    new_animation_flag = os.environ.get("NEW_ANIMATION", "0") == "1"
+    logger.info(f"🔄 وضع العرض الجديد (NEW_ANIMATION): {new_animation_flag}")
+
+    # إضافة العلم إلى المخرجات
+    return {
+        **narrative_data,
+        "new_animation": new_animation_flag
+    }
 
 
 @router.post("/narrative")
 async def get_dynamic_narrative(
-    project_id: int = Body(...),
+    payload: dict = Body(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     توليد السرد الديناميكي بناءً على أحدث ملف VCD للمشروع.
+    يتوقع جسم الطلب: {"project_id": number}
     """
+    # استخراج project_id من الجسم
+    project_id = payload.get("project_id")
+    if project_id is None:
+        logger.error("❌ project_id غير موجود في جسم الطلب")
+        raise HTTPException(status_code=422, detail="يجب إرسال project_id في جسم الطلب")
+
+    try:
+        project_id = int(project_id)
+    except (ValueError, TypeError):
+        logger.error(f"❌ project_id يجب أن يكون عدداً صحيحاً، لكنه: {project_id}")
+        raise HTTPException(status_code=422, detail="project_id يجب أن يكون عدداً صحيحاً")
+
     logger.info(f"📜 طلب سرد ديناميكي للمشروع {project_id}")
 
     project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
@@ -130,13 +147,7 @@ async def get_dynamic_narrative(
             })
 
     logger.info("🔄 بناء الشجرة للسرد الديناميكي...")
-    try:
-        root_node = build_module_tree_from_files(file_contents)
-    except Exception as e:
-        logger.error(f"❌ استثناء أثناء بناء الشجرة للسرد الديناميكي: {e}")
-        logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"فشل تحليل ملفات Verilog للسرد الديناميكي: {str(e)}")
-
+    root_node = build_module_tree_from_files(file_contents)
     if not root_node:
         logger.error("❌ فشل تحليل ملفات Verilog للسرد الديناميكي (عقدة فارغة)")
         raise HTTPException(status_code=500, detail="فشل تحليل ملفات Verilog للسرد الديناميكي")

@@ -1,0 +1,37 @@
+<div id="codePanel" class="panel-content active">
+    <div id="codeFileExplorer">
+        <div class="code-panel-header">
+            <div class="breadcrumb" id="codeBreadcrumb"></div>
+        </div>
+        <div class="code-panel-list" id="codeFileList"></div>
+    </div>
+    <div id="editorView" style="display:none;">
+        <div class="breadcrumb" id="breadcrumb">
+            <span class="breadcrumb-item" id="breadcrumbUser">مستخدم</span>
+            <span class="breadcrumb-sep">/</span>
+            <span class="breadcrumb-item" id="breadcrumbProject">مشروع</span>
+            <span class="breadcrumb-sep" id="breadcrumbPathSep" style="display:none;">/</span>
+            <span class="breadcrumb-item" id="breadcrumbPath" style="display:none;"></span>
+            <span class="breadcrumb-sep" id="breadcrumbFileSep" style="display:none;">/</span>
+            <span class="breadcrumb-item" id="breadcrumbFile" style="display:none;"></span>
+            <button id="backToCodeBtn" class="back-to-code">← رجوع</button>
+        </div>
+        <div class="editor-tabs" id="editorTabs"></div>
+        <div class="editor-area">
+            <div id="monacoEditor"></div>
+        </div>
+        <div class="splitter-horizontal" id="bottomSplitter"></div>
+        <div class="bottom-panel" id="bottomPanel">
+            <div class="run-bar">
+                <button class="run-btn" id="runBtn">تشغيل المحاكاة</button>
+                <span id="statusMessage" style="color: var(--primary);"></span>
+            </div>
+            <div class="results" id="results">لم تبدأ المحاكاة بعد.</div>
+            <div class="splitter-horizontal" id="resultsWaveSplitter"></div>
+            <div class="waveform-container" id="waveformContainer" style="display:none;">
+                <h3>شكل الموجات</h3>
+                <div id="waveform"></div>
+            </div>
+        </div>
+    </div>
+</div>

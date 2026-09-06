@@ -4,6 +4,9 @@
  * ✅ تم التصحيح: استخدام الإشارات الصحيحة المتغيرة في VCD
  * ✅ تم الإضافة: شجرة المكونات (Module Tree) والسرد الديناميكي من الخادم
  * ✅ تم الإصلاح: استدعاء initAnimation في initAnimationTab لملء timePoints
+ * ✅ تم الإضافة: وضع العرض الجديد (المربعات المتداخلة) مع دعم NEW_ANIMATION
+ * ✅ تم الإضافة: شريط تمرير للتحكم في تكبير/تصغير الشجرة الجديدة
+ * ✅ تم الإضافة: مقسم قابل للسحب لتعديل حجم الجانبين
  */
 
 // ============================================================
@@ -102,7 +105,6 @@ const COMPONENT_DESCRIPTIONS = {
 function findBestSignal(candidates, signalMap) {
     console.log('[Animation] 🔍 findBestSignal دخلت بـ:', candidates);
 
-    // التحقق من أن candidates هي مصفوفة
     if (!Array.isArray(candidates)) {
         console.warn('[Animation] ⚠️ candidates ليست مصفوفة! القيمة:', candidates);
         return null;
@@ -598,8 +600,12 @@ if (animSpeedInput) {
 // 12. ✅ إضافات جديدة: شجرة المكونات والسرد الديناميكي
 // ============================================================
 
+// متغيرات عامة للشجرة الجديدة
+let _treeData = null;
+let _treeScale = 1.0;
+
 // ============================================================
-// 12.1 جلب وعرض شجرة المكونات
+// 12.1 جلب وعرض شجرة المكونات (مع دعم الوضع الجديد)
 // ============================================================
 async function loadModuleTree(projectId) {
     console.log('[Animation] جلب شجرة المكونات للمشروع:', projectId);
@@ -619,7 +625,20 @@ async function loadModuleTree(projectId) {
         }
         const treeData = await response.json();
         console.log('[Animation] تم استلام بيانات الشجرة:', treeData);
-        renderTree(treeData, container);
+
+        // حفظ البيانات للاستخدام في التكبير/التصغير
+        _treeData = treeData;
+
+        // التحقق من العلم الجديد (NEW_ANIMATION)
+        const useNewAnimation = treeData.new_animation === true;
+
+        if (useNewAnimation) {
+            // استخدام الرسم البياني الجديد (المربعات المتداخلة) مع التكبير الافتراضي
+            renderTreeGraphical(treeData, container, 1.0);
+        } else {
+            // استخدام الرسم النصي القديم (الشجرة القابلة للطي)
+            renderTree(treeData, container);
+        }
 
         // عرض الوصف الافتراضي للوحدة العليا في لوحة السرد
         if (treeData.description) {
@@ -631,6 +650,9 @@ async function loadModuleTree(projectId) {
     }
 }
 
+// ============================================================
+// 12.2 عرض الشجرة القديمة (نصية قابلة للطي)
+// ============================================================
 function renderTree(node, container) {
     if (!node) return;
     const ul = document.createElement('ul');
@@ -704,7 +726,188 @@ function renderTree(node, container) {
 }
 
 // ============================================================
-// 12.2 جلب السرد الديناميكي من الخادم
+// 12.3 عرض الشجرة الجديدة (مربعات متداخلة في SVG) مع شريط تمرير التكبير
+// ============================================================
+function renderTreeGraphical(node, container, scale = 1.0) {
+    if (!node) return;
+
+    // حفظ البيانات للاستخدام لاحقاً
+    _treeData = node;
+    _treeScale = scale;
+
+    // نمسح المحتوى السابق
+    container.innerHTML = '';
+
+    // ---------- إضافة شريط تمرير التكبير ----------
+    const sliderContainer = document.createElement('div');
+    sliderContainer.style.marginBottom = '10px';
+    sliderContainer.style.display = 'flex';
+    sliderContainer.style.alignItems = 'center';
+    sliderContainer.style.gap = '10px';
+    sliderContainer.style.justifyContent = 'center';
+    sliderContainer.style.flexWrap = 'wrap';
+
+    const label = document.createElement('label');
+    label.textContent = '🔍 التكبير:';
+    label.style.fontWeight = 'bold';
+    label.style.fontSize = '14px';
+    label.style.color = '#333';
+
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '0.5';
+    slider.max = '2.0';
+    slider.step = '0.05';
+    slider.value = scale.toString();
+    slider.style.width = '200px';
+    slider.style.cursor = 'pointer';
+    slider.style.accentColor = '#006699';
+
+    const valueDisplay = document.createElement('span');
+    valueDisplay.textContent = `${(scale * 100).toFixed(0)}%`;
+    valueDisplay.style.fontWeight = 'bold';
+    valueDisplay.style.fontSize = '14px';
+    valueDisplay.style.minWidth = '50px';
+    valueDisplay.style.textAlign = 'center';
+    valueDisplay.style.color = '#006699';
+
+    slider.addEventListener('input', function() {
+        const newScale = parseFloat(this.value);
+        valueDisplay.textContent = `${(newScale * 100).toFixed(0)}%`;
+        // إعادة رسم الشجرة بالتكبير الجديد
+        renderTreeGraphical(_treeData, container, newScale);
+    });
+
+    // أزرار + و - للتكبير السريع
+    const btnMinus = document.createElement('button');
+    btnMinus.textContent = '➖';
+    btnMinus.style.padding = '2px 10px';
+    btnMinus.style.fontSize = '16px';
+    btnMinus.style.cursor = 'pointer';
+    btnMinus.style.border = '1px solid #ccc';
+    btnMinus.style.borderRadius = '4px';
+    btnMinus.style.background = '#f5f5f5';
+    btnMinus.addEventListener('click', () => {
+        let newScale = _treeScale - 0.1;
+        if (newScale < 0.5) newScale = 0.5;
+        slider.value = newScale.toString();
+        valueDisplay.textContent = `${(newScale * 100).toFixed(0)}%`;
+        renderTreeGraphical(_treeData, container, newScale);
+    });
+
+    const btnPlus = document.createElement('button');
+    btnPlus.textContent = '➕';
+    btnPlus.style.padding = '2px 10px';
+    btnPlus.style.fontSize = '16px';
+    btnPlus.style.cursor = 'pointer';
+    btnPlus.style.border = '1px solid #ccc';
+    btnPlus.style.borderRadius = '4px';
+    btnPlus.style.background = '#f5f5f5';
+    btnPlus.addEventListener('click', () => {
+        let newScale = _treeScale + 0.1;
+        if (newScale > 2.0) newScale = 2.0;
+        slider.value = newScale.toString();
+        valueDisplay.textContent = `${(newScale * 100).toFixed(0)}%`;
+        renderTreeGraphical(_treeData, container, newScale);
+    });
+
+    sliderContainer.appendChild(btnMinus);
+    sliderContainer.appendChild(label);
+    sliderContainer.appendChild(slider);
+    sliderContainer.appendChild(valueDisplay);
+    sliderContainer.appendChild(btnPlus);
+
+    // زر إعادة ضبط التكبير
+    const btnReset = document.createElement('button');
+    btnReset.textContent = '↺ 100%';
+    btnReset.style.padding = '2px 12px';
+    btnReset.style.fontSize = '14px';
+    btnReset.style.cursor = 'pointer';
+    btnReset.style.border = '1px solid #006699';
+    btnReset.style.borderRadius = '4px';
+    btnReset.style.background = '#006699';
+    btnReset.style.color = 'white';
+    btnReset.addEventListener('click', () => {
+        slider.value = '1.0';
+        valueDisplay.textContent = '100%';
+        renderTreeGraphical(_treeData, container, 1.0);
+    });
+    sliderContainer.appendChild(btnReset);
+
+    container.appendChild(sliderContainer);
+
+    // ---------- رسم الشجرة ----------
+    const baseWidth = 800;
+    const baseHeight = 600;
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const viewBoxWidth = baseWidth / scale;
+    const viewBoxHeight = baseHeight / scale;
+    svg.setAttribute('viewBox', `0 0 ${viewBoxWidth} ${viewBoxHeight}`);
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
+    svg.style.border = '1px solid #ddd';
+    svg.style.borderRadius = '8px';
+    svg.style.background = '#fafbfc';
+    svg.style.minHeight = '350px';
+
+    // دالة مساعدة لرسم مستطيل مع نص
+    function drawBox(x, y, width, height, label, isTop = false, isTestbench = false) {
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', width);
+        rect.setAttribute('height', height);
+        rect.setAttribute('rx', '5');
+        rect.setAttribute('ry', '5');
+        rect.setAttribute('fill', isTop ? '#d9e9f7' : (isTestbench ? '#fce4ec' : '#f0f4f8'));
+        rect.setAttribute('stroke', isTop ? '#006699' : '#999');
+        rect.setAttribute('stroke-width', isTop ? '2' : '1');
+        svg.appendChild(rect);
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', x + width/2);
+        text.setAttribute('y', y + height/2);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('dominant-baseline', 'middle');
+        text.setAttribute('font-size', isTop ? '14' : '12');
+        text.setAttribute('font-weight', isTop ? 'bold' : 'normal');
+        text.setAttribute('fill', '#333');
+        text.textContent = label;
+        svg.appendChild(text);
+    }
+
+    // دالة عودية لحساب تخطيط العقد
+    function layout(node, x, y, width, height) {
+        drawBox(x, y, width, height, node.module_name || '?', node.is_top, node.is_testbench);
+
+        if (node.children && node.children.length > 0) {
+            const childCount = node.children.length;
+            const margin = 20;
+            const childWidth = (width - margin * (childCount + 1)) / childCount;
+            const childHeight = (height - margin * 2) * 0.6;
+            const childY = y + height - childHeight - margin;
+
+            let childX = x + margin;
+            node.children.forEach(child => {
+                layout(child, childX, childY, childWidth, childHeight);
+                childX += childWidth + margin;
+            });
+        }
+    }
+
+    // بدء التخطيط من منتصف الـ viewBox
+    const topWidth = 600;
+    const topHeight = 200;
+    const startX = (baseWidth - topWidth) / 2;
+    const startY = 30;
+    layout(node, startX, startY, topWidth, topHeight);
+
+    container.appendChild(svg);
+}
+
+// ============================================================
+// 12.4 جلب السرد الديناميكي من الخادم
 // ============================================================
 async function loadDynamicNarrative(projectId) {
     console.log('[Animation] جلب السرد الديناميكي للمشروع:', projectId);
@@ -726,7 +929,6 @@ async function loadDynamicNarrative(projectId) {
         window.currentStepIndex = -1;
         console.log(`[Animation] تم تحميل ${window.animationSteps.length} خطوة سردية`);
 
-        // إذا كانت هناك خطوات، نعرض أول خطوة تلقائياً
         if (window.animationSteps.length > 0) {
             document.getElementById('narrativeContent').innerHTML = `<p>${window.animationSteps[0].text}</p>`;
         } else {
@@ -739,14 +941,13 @@ async function loadDynamicNarrative(projectId) {
 }
 
 // ============================================================
-// 12.3 عرض خطوة معينة من السرد
+// 12.5 عرض خطوة معينة من السرد
 // ============================================================
 function showStep(index) {
     const steps = window.animationSteps;
     if (!steps || steps.length === 0) return;
     if (index < 0) index = 0;
     if (index >= steps.length) {
-        // نهاية السرد
         document.getElementById('narrativeContent').innerHTML = '<p>✅ نهاية السرد. اضغط "إعادة" للبدء من جديد.</p>';
         highlightComponents([]);
         return;
@@ -757,24 +958,20 @@ function showStep(index) {
     narrativeContentEl.innerHTML = `<p>${step.text}</p>`;
     narrativeContentEl.scrollTop = narrativeContentEl.scrollHeight;
 
-    // تظليل المكونات في SVG
     highlightComponents(step.highlight || []);
 
-    // تحديث شريط الوقت إذا كان موجوداً
     const timeLabel = document.getElementById('animTimeLabel');
     if (timeLabel && step.time !== undefined) {
         timeLabel.textContent = `Time: ${step.time} ns`;
     }
 
-    // تحديث currentStepIndex
     window.currentStepIndex = index;
 }
 
 // ============================================================
-// 12.4 تظليل المكونات في SVG
+// 12.6 تظليل المكونات في SVG
 // ============================================================
 function highlightComponents(componentNames) {
-    // إزالة كل التظليل السابق
     document.querySelectorAll('.highlight-component').forEach(el => {
         el.classList.remove('highlight-component');
         el.style.filter = 'none';
@@ -790,27 +987,21 @@ function highlightComponents(componentNames) {
     if (!componentNames || componentNames.length === 0) return;
 
     componentNames.forEach(name => {
-        // البحث عن عناصر SVG تحوي المعرف المطلوب (id أو جزء من id)
-        // نبحث عن id مطابق تام أولاً
         let el = document.getElementById(name);
         if (!el) {
-            // قد يكون الاسم مع مسار (مثل uut.pc)، نأخذ الجزء الأخير
             const shortName = name.split('.').pop();
             el = document.getElementById(shortName);
-            // أيضاً نبحث عن المربعات بالاسم
             if (!el) {
                 el = document.getElementById(`${shortName}_box`);
             }
         }
         if (el) {
             el.classList.add('highlight-component');
-            // إذا كان عنصر سلك (line)، نستخدم كلاس مختلف
             if (el.tagName === 'line' || el.tagName === 'path') {
                 el.classList.add('highlight-component-line');
                 el.style.stroke = '#e74c3c';
                 el.style.strokeWidth = '3.5';
             } else {
-                // للمستطيلات والدوائر، نضيف توهجاً
                 el.style.filter = 'drop-shadow(0 0 8px #e74c3c)';
                 el.style.stroke = '#e74c3c';
                 el.style.strokeWidth = '2.5';
@@ -820,23 +1011,17 @@ function highlightComponents(componentNames) {
 }
 
 // ============================================================
-// 12.5 تهيئة تبويب Animation (✅ تم التعديل هنا)
+// 12.7 تهيئة تبويب Animation (مع استدعاء initAnimation)
 // ============================================================
 function initAnimationTab(projectId) {
     console.log('[Animation] تهيئة تبويب Animation للمشروع:', projectId);
 
-    // 1. تحميل شجرة المكونات (Static)
     loadModuleTree(projectId);
 
-    // 2. التحقق من وجود بيانات VCD محفوظة
     if (window.state.lastVcdData) {
-        // ✅ التعديل الأساسي: استدعاء initAnimation لملء timePoints والإشارات
         initAnimation(window.state.lastVcdData);
-        
-        // 3. تحميل السرد الديناميكي (Dynamic Narrative)
         loadDynamicNarrative(projectId);
     } else {
-        // نعرض رسالة للمستخدم بأنه يجب تشغيل المحاكاة أولاً
         const narrativeEl = document.getElementById('narrativeContent');
         if (narrativeEl) {
             narrativeEl.innerHTML = '<p>⚠️ لم يتم تشغيل المحاكاة بعد. قم بتشغيل المحاكاة أولاً لعرض السرد الديناميكي.</p>';
@@ -845,9 +1030,8 @@ function initAnimationTab(projectId) {
 }
 
 // ============================================================
-// 12.6 ربط أزرار التحكم بالوظائف الجديدة (توسيع)
+// 12.8 ربط أزرار التحكم بالوظائف الجديدة (توسيع)
 // ============================================================
-// نضيف مستمعات جديدة للأزرار دون إزالة المستمعات القديمة
 document.addEventListener('DOMContentLoaded', function() {
     const playBtn = document.getElementById('animPlayBtn');
     const pauseBtn = document.getElementById('animPauseBtn');
@@ -855,11 +1039,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const resetBtn = document.getElementById('animResetBtn');
 
     if (playBtn) {
-        // نضيف مستمع إضافي (بدون إزالة المستمع القديم)
         playBtn.addEventListener('click', function() {
-            // إذا كانت هناك خطوات سردية ديناميكية، نستخدمها بدلاً من VCD
             if (window.animationSteps && window.animationSteps.length > 0) {
-                // نوقف التشغيل الحالي إذا كان موجوداً
                 if (window.animationInterval) clearInterval(window.animationInterval);
                 window.currentStepIndex = -1;
                 window.animationInterval = setInterval(() => {
@@ -870,7 +1051,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         clearInterval(window.animationInterval);
                         window.animationInterval = null;
                     }
-                }, 1500); // تأخير 1.5 ثانية بين الخطوات
+                }, 1500);
             }
         });
     }
@@ -908,7 +1089,6 @@ document.addEventListener('DOMContentLoaded', function() {
             highlightComponents([]);
             const timeLabel = document.getElementById('animTimeLabel');
             if (timeLabel) timeLabel.textContent = 'Time: 0 ns';
-            // إعادة تعيين التظليل
             document.querySelectorAll('.highlight-component').forEach(el => {
                 el.classList.remove('highlight-component');
                 el.style.filter = 'none';
@@ -925,10 +1105,116 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ============================================================
-// 13. تعريف الدوال في النطاق العام
+// 13. مقسم Animation القابل للسحب
 // ============================================================
 
-// الدوال الأساسية
+function initAnimationSplitter() {
+    const layout = document.getElementById('animationLayout');
+    const splitter = document.getElementById('animationSplitter');
+    const leftPanel = document.getElementById('animationLeftPanel');
+    const rightPanel = document.getElementById('animationRightPanel');
+
+    if (!layout || !splitter || !leftPanel || !rightPanel) {
+        console.warn('[Animation] ⚠️ عناصر المقسم غير موجودة');
+        return;
+    }
+
+    let isDragging = false;
+    let startX = 0;
+    let startLeftWidth = 0;
+
+    // إزالة المستمعات القديمة لتجنب التكرار
+    splitter.removeEventListener('mousedown', onMouseDown);
+    splitter.removeEventListener('touchstart', onTouchStart);
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+    window.removeEventListener('touchmove', onTouchMove);
+    window.removeEventListener('touchend', onTouchEnd);
+
+    function onMouseDown(e) {
+        e.preventDefault();
+        isDragging = true;
+        startX = e.clientX;
+        startLeftWidth = leftPanel.offsetWidth;
+        splitter.classList.add('active');
+        layout.classList.add('resizing');
+        document.body.style.cursor = 'ew-resize';
+        document.body.style.userSelect = 'none';
+    }
+
+    function onMouseMove(e) {
+        if (!isDragging) return;
+        const deltaX = e.clientX - startX;
+        const layoutRect = layout.getBoundingClientRect();
+        const layoutWidth = layoutRect.width;
+
+        let newLeftWidth = startLeftWidth + deltaX;
+        const minLeft = 150;
+        const maxLeft = layoutWidth - 300;
+        newLeftWidth = Math.min(maxLeft, Math.max(minLeft, newLeftWidth));
+
+        leftPanel.style.flex = `0 0 ${newLeftWidth}px`;
+        rightPanel.style.flex = `1 1 auto`;
+    }
+
+    function onMouseUp() {
+        if (isDragging) {
+            isDragging = false;
+            splitter.classList.remove('active');
+            layout.classList.remove('resizing');
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        }
+    }
+
+    function onTouchStart(e) {
+        const touch = e.touches[0];
+        if (!touch) return;
+        e.preventDefault();
+        isDragging = true;
+        startX = touch.clientX;
+        startLeftWidth = leftPanel.offsetWidth;
+        splitter.classList.add('active');
+        layout.classList.add('resizing');
+    }
+
+    function onTouchMove(e) {
+        if (!isDragging) return;
+        const touch = e.touches[0];
+        if (!touch) return;
+        const deltaX = touch.clientX - startX;
+        const layoutRect = layout.getBoundingClientRect();
+        const layoutWidth = layoutRect.width;
+
+        let newLeftWidth = startLeftWidth + deltaX;
+        const minLeft = 150;
+        const maxLeft = layoutWidth - 300;
+        newLeftWidth = Math.min(maxLeft, Math.max(minLeft, newLeftWidth));
+
+        leftPanel.style.flex = `0 0 ${newLeftWidth}px`;
+        rightPanel.style.flex = `1 1 auto`;
+    }
+
+    function onTouchEnd() {
+        if (isDragging) {
+            isDragging = false;
+            splitter.classList.remove('active');
+            layout.classList.remove('resizing');
+        }
+    }
+
+    splitter.addEventListener('mousedown', onMouseDown);
+    splitter.addEventListener('touchstart', onTouchStart);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('touchmove', onTouchMove);
+    window.addEventListener('touchend', onTouchEnd);
+}
+
+// ============================================================
+// 14. تعريف الدوال في النطاق العام
+// ============================================================
+
 window.initAnimation = initAnimation;
 window.playAnimation = playAnimation;
 window.pauseAnimation = pauseAnimation;
@@ -937,12 +1223,27 @@ window.resetAnimation = resetAnimation;
 window.goToIndex = goToIndex;
 window.decodeInstruction = decodeInstruction;
 
-// الدوال الجديدة
 window.loadModuleTree = loadModuleTree;
 window.renderTree = renderTree;
+window.renderTreeGraphical = renderTreeGraphical;
 window.showStep = showStep;
 window.highlightComponents = highlightComponents;
 window.loadDynamicNarrative = loadDynamicNarrative;
 window.initAnimationTab = initAnimationTab;
+window.initAnimationSplitter = initAnimationSplitter;
 
-console.log('[Animation] ✅ تم تحميل animation.js (النسخة النهائية المُصحّحة مع دعم الشجرة والسرد الديناميكي)');
+console.log('[Animation] ✅ تم تحميل animation.js (النسخة النهائية المُصحّحة)');
+
+// استدعاء المقسم بعد تحميل DOM
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(initAnimationSplitter, 200);
+});
+
+// تعديل initAnimationTab لاستدعاء المقسم بعد التحميل
+const originalInitAnimationTab = window.initAnimationTab;
+window.initAnimationTab = function(projectId) {
+    if (originalInitAnimationTab) {
+        originalInitAnimationTab(projectId);
+    }
+    setTimeout(initAnimationSplitter, 300);
+};

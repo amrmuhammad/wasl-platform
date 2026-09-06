@@ -1,0 +1,74 @@
+<!-- لوحة Animation (مُحدّثة مع مقسم قابل للسحب) -->
+<div id="animationPanel" class="panel-content" style="display:none;">
+    <div class="animation-layout" id="animationLayout">
+        <!-- الجانب الأيسر: الشجرة + السرد (قابل لتعديل الحجم) -->
+        <div class="animation-left-panel" id="animationLeftPanel">
+            <div class="animation-left-content">
+                <!-- قسم السرد القصصي -->
+                <div class="animation-right-section" style="flex: 1;">
+                    <h4>📖 السرد القصصي</h4>
+                    <div class="content-scroll" id="narrativeContentWrapper">
+                        <div id="narrativeContent">
+                            <p>🔍 انتظر حتى تبدأ المحاكاة...</p>
+                        </div>
+                    </div>
+                </div>
+                <!-- قسم شجرة المكونات -->
+                <div class="animation-right-section" id="treePanel" style="flex: 1; border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.3rem;">
+                    <h4>🌳 شجرة المكونات</h4>
+                    <div class="content-scroll" id="moduleTreeWrapper">
+                        <div id="moduleTree">
+                            <p style="color: #999; font-size: 0.85rem;">⏳ جاري تحميل الشجرة...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- المقسم العمودي (قابل للسحب) -->
+        <div class="splitter-vertical animation-splitter" id="animationSplitter"></div>
+
+        <!-- الجانب الأيمن: الرسوم المتحركة لمسار البيانات -->
+        <div class="animation-right-panel" id="animationRightPanel">
+            <div class="animation-controls">
+                <button id="animPlayBtn">▶ تشغيل</button>
+                <button id="animPauseBtn">⏸ إيقاف</button>
+                <button id="animStepBtn">⏭ خطوة</button>
+                <button id="animResetBtn">⏪ إعادة</button>
+                <label>السرعة: <input type="range" id="animSpeed" min="1" max="10" value="2"></label>
+                <span id="animTimeLabel">Time: 0 ns</span>
+            </div>
+            <div class="animation-svg-container">
+                <svg viewBox="0 0 800 450" class="datapath-svg" id="datapathSvg">
+                    <!-- المكونات -->
+                    <rect x="50" y="50" width="80" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="pc_box" />
+                    <text x="90" y="75" text-anchor="middle" font-size="12">PC</text>
+                    <rect x="180" y="50" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="imem_box" />
+                    <text x="240" y="75" text-anchor="middle" font-size="12">Instruction Memory</text>
+                    <rect x="360" y="50" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="rf_box" />
+                    <text x="420" y="75" text-anchor="middle" font-size="12">Register File</text>
+                    <rect x="360" y="180" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="alu_box" />
+                    <text x="420" y="205" text-anchor="middle" font-size="12">ALU</text>
+                    <rect x="250" y="320" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="dmem_box" />
+                    <text x="310" y="345" text-anchor="middle" font-size="12">Data Memory</text>
+                    <rect x="30" y="300" width="100" height="40" rx="5" fill="#f0f4f8" stroke="#006699" id="ctrl_box" />
+                    <text x="80" y="325" text-anchor="middle" font-size="12">Control Unit</text>
+
+                    <!-- الأسلاك -->
+                    <line id="wire_pc_to_imem" x1="130" y1="70" x2="180" y2="70" stroke="#ccc" stroke-width="2"/>
+                    <line id="wire_imem_to_rf" x1="300" y1="70" x2="360" y2="70" stroke="#ccc" stroke-width="2"/>
+                    <line id="wire_rf_to_alu" x1="420" y1="90" x2="420" y2="180" stroke="#ccc" stroke-width="2"/>
+                    <line id="wire_alu_to_dmem" x1="420" y1="220" x2="420" y2="320" stroke="#ccc" stroke-width="2"/>
+                    <line id="wire_dmem_writeback" x1="370" y1="340" x2="360" y2="70" stroke="#ccc" stroke-width="2"/>
+                    <line id="wire_ctrl_signals" x1="130" y1="320" x2="250" y2="320" stroke="#ccc" stroke-width="2"/>
+
+                    <!-- النصوص -->
+                    <text id="text_pc" x="90" y="45" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                    <text id="text_instruction" x="240" y="45" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                    <text id="text_alu_result" x="420" y="175" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                    <text id="text_mem_data" x="310" y="315" text-anchor="middle" font-size="10" fill="#000">0x00000000</text>
+                </svg>
+            </div>
+        </div>
+    </div>
+</div>

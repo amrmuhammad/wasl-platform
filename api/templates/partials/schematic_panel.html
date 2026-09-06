@@ -1,0 +1,45 @@
+<div id="schematicPanel" class="panel-content" style="display:none;">
+    <div class="schematic-container">
+        <svg viewBox="0 0 800 400" class="schematic-svg">
+            <rect x="50" y="50" width="80" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
+            <text x="90" y="75" text-anchor="middle" font-size="12">PC</text>
+            <rect x="180" y="50" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
+            <text x="240" y="75" text-anchor="middle" font-size="12">Instruction Memory</text>
+            <rect x="360" y="50" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
+            <text x="420" y="75" text-anchor="middle" font-size="12">Register File</text>
+            <rect x="360" y="180" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
+            <text x="420" y="205" text-anchor="middle" font-size="12">ALU</text>
+            <rect x="250" y="320" width="120" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
+            <text x="310" y="345" text-anchor="middle" font-size="12">Data Memory</text>
+            <rect x="30" y="300" width="100" height="40" rx="5" fill="#f0f4f8" stroke="#006699" />
+            <text x="80" y="325" text-anchor="middle" font-size="12">Control Unit</text>
+        </svg>
+        <div class="schematic-units">
+            <div class="unit-card" onclick="showUnitDescription('pc')">
+                <h4>PC</h4>
+                <p>عداد البرنامج</p>
+            </div>
+            <div class="unit-card" onclick="showUnitDescription('imem')">
+                <h4>Instruction Memory</h4>
+                <p>ذاكرة التعليمات</p>
+            </div>
+            <div class="unit-card" onclick="showUnitDescription('rf')">
+                <h4>Register File</h4>
+                <p>ملف السجلات</p>
+            </div>
+            <div class="unit-card" onclick="showUnitDescription('alu')">
+                <h4>ALU</h4>
+                <p>وحدة الحساب والمنطق</p>
+            </div>
+            <div class="unit-card" onclick="showUnitDescription('dmem')">
+                <h4>Data Memory</h4>
+                <p>ذاكرة البيانات</p>
+            </div>
+            <div class="unit-card" onclick="showUnitDescription('ctrl')">
+                <h4>Control Unit</h4>
+                <p>وحدة التحكم</p>
+            </div>
+        </div>
+    </div>
+    </div>
+
