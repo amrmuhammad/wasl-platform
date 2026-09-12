@@ -6,13 +6,14 @@ import tempfile
 import shutil
 from datetime import datetime
 import logging
+from core.config import settings
 from schemas import SimulateRequest
 from simulation_runner import run_docker_simulation
 from vcd_parser import parse_vcd
 
 router = APIRouter(prefix="/api", tags=["simulation"])
 logger = logging.getLogger("wasl")
-MAX_FILE_SIZE = 10 * 1024 * 1024
+MAX_FILE_SIZE = settings.max_file_size
 
 @router.post("/simulate")
 async def simulate(request: SimulateRequest):
@@ -71,7 +72,7 @@ async def simulate(request: SimulateRequest):
 
             if vcd_file.exists() and vcd_file.stat().st_size > 0:
                 try:
-                    tmp_export_dir = Path("tmp")
+                    tmp_export_dir = Path(settings.tmp_export_dir)
                     tmp_export_dir.mkdir(exist_ok=True)
                     if request.project_id:
                         dest_filename = f"wasl_project_{request.project_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.vcd"
