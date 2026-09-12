@@ -10,13 +10,15 @@ import io
 from pathlib import Path
 import logging
 
+from core.config import settings
+
 router = APIRouter(prefix="/api", tags=["export_import"])
 logger = logging.getLogger("wasl")
-MAX_FILE_SIZE = 10 * 1024 * 1024
+MAX_FILE_SIZE = settings.max_file_size
 
 def find_latest_vcd_for_project(project_id: int):
     """البحث عن أحدث ملف VCD مرتبط بالمشروع في مجلد tmp/"""
-    tmp_dir = Path("tmp")
+    tmp_dir = Path(settings.tmp_export_dir)
     if not tmp_dir.exists():
         return None
     vcd_files = list(tmp_dir.glob("*.vcd"))
