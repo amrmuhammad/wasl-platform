@@ -20,7 +20,8 @@ async function runSimulation() {
     waveformDiv.innerHTML = '';
 
     const requestData = {
-        files: project.files.map(f => ({ name: f.name, content: f.content }))
+        files: project.files.map(f => ({ name: f.name, content: f.content })),
+        project_id: window.state.currentProjectId || null
     };
 
     try {
