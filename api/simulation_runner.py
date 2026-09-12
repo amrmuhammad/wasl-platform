@@ -5,8 +5,10 @@ import logging
 from pathlib import Path
 from typing import List
 
+from core.config import settings
+
 logger = logging.getLogger("wasl")
-DOCKER_IMAGE = "wasl-sim"
+DOCKER_IMAGE = settings.docker_image
 
 def run_docker_simulation(design_dir: Path, design_files: List[str], top_module: str):
     """تشغيل المحاكاة داخل حاوية Docker مع سجلات تفصيلية"""
@@ -72,7 +74,7 @@ def run_docker_simulation(design_dir: Path, design_files: List[str], top_module:
     logger.info(f"🐳 أمر Docker: {' '.join(docker_cmd)}")
 
     try:
-        result = subprocess.run(docker_cmd, capture_output=True, text=True, timeout=60, check=False)
+        result = subprocess.run(docker_cmd, capture_output=True, text=True, timeout=settings.simulation_timeout_seconds, check=False)
         stdout = result.stdout
         stderr = result.stderr
 
