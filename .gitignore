@@ -3,19 +3,13 @@ __pycache__/
 *.py[cod]
 api/venv/
 *.egg-info/
+parsetab.py
 
 # Docker / simulation outputs
 sim/src/alu_sim
 sim/src/sim
 sim/src/*.vcd
 *.vcd
-
-# LaTeX auxiliary files (not PDF)
-docs/*.aux
-docs/*.log
-docs/*.out
-docs/*.synctex.gz
-docs/*.toc
 
 # LaTeX auxiliary files
 *.aux
@@ -30,8 +24,9 @@ Thumbs.db
 .vscode/
 .idea/
 
-# قاعدة البيانات المحلية
+# Local database
 *.db
 *.sqlite3
-*.db
+
+# Generated project dump
 project_dump.txt
