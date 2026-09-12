@@ -9,8 +9,9 @@ from narrative_engine import generate_static_narrative, generate_dynamic_narrati
 from vcd_parser import parse_vcd
 from pathlib import Path
 import logging
-import os
 import traceback
+
+from core.config import settings
 
 router = APIRouter(prefix="/api/animation", tags=["animation"])
 logger = logging.getLogger("wasl")
@@ -66,7 +67,7 @@ async def get_module_tree(
     logger.info("✅ تم توليد السرد الثابت")
 
     # قراءة متغير البيئة وتحويله إلى قيمة منطقية
-    new_animation_flag = os.environ.get("NEW_ANIMATION", "0") == "1"
+    new_animation_flag = settings.new_animation
     logger.info(f"🔄 وضع العرض الجديد (NEW_ANIMATION): {new_animation_flag}")
 
     # إضافة العلم إلى المخرجات
@@ -106,7 +107,7 @@ async def get_dynamic_narrative(
         raise HTTPException(status_code=404, detail="المشروع غير موجود")
 
     # البحث عن أحدث ملف VCD
-    tmp_dir = Path("tmp")
+    tmp_dir = Path(settings.tmp_export_dir)
     if not tmp_dir.exists():
         logger.warning("⚠️ مجلد tmp غير موجود")
         raise HTTPException(status_code=404, detail="لا توجد محاكاة سابقة لهذا المشروع")
